@@ -1,0 +1,423 @@
+const nav = document.getElementById('nav');
+const main = document.getElementById('main');
+let state = null, page = 'general', controls = [];
+
+const SWATCHES = ['#8b95ff', '#58b6ff', '#3ed6c0', '#5fd4a0', '#ffb35c', '#ff7a90', '#c084fc'];
+const KEYS = [['Alt+Space', 'Alt + Space'], ['Ctrl+Space', 'Ctrl + Space'], ['Ctrl+Alt+Space', 'Ctrl + Alt + Space'], ['Ctrl+Shift+Space', 'Ctrl + Shift + Space'], ['Alt+Shift+Space', 'Alt + Shift + Space'], ['Ctrl+Alt+S', 'Ctrl + Alt + S']];
+const PEEK_KEYS = [['Alt+W', 'Alt + W'], ['Ctrl+Alt+W', 'Ctrl + Alt + W'], ['Ctrl+Shift+W', 'Ctrl + Shift + W'], ['', 'Disabled']];
+const pct = (v) => Math.round(v * 100) + '%';
+const px = (v) => v + ' px';
+
+const PAGES = {
+  general: { title: 'General', icon: 'settings', groups: [
+    { title: 'Launcher', items: [
+      { key: 'hotkey', label: 'Open Spotlight with', desc: 'Falls back to Ctrl + Space if the shortcut is taken', type: 'select', options: KEYS },
+      { key: 'launchAtLogin', label: 'Launch at login', desc: 'Starts with Windows for your account only', type: 'toggle' },
+      { type: 'salsanow', label: 'SalsaNOW automatic startup', desc: 'Adds SalsaSpotlight to I:\\Apps\\SalsaNOW\\StartupBatch.bat so it launches with your GFN session' },
+    ] },
+    { title: 'Privacy', items: [
+      { key: 'clipboard', label: 'Clipboard history', desc: 'Remembers copied text in memory only. Type "clip" in Spotlight. Cleared on quit.', type: 'toggle' },
+    ] },
+    { title: 'Reset', items: [{ type: 'button', label: 'Reset all settings', desc: 'Restore the defaults', btn: 'Reset', action: () => window.api.reset() }] },
+  ] },
+  appearance: { title: 'Appearance', icon: 'palette', groups: [
+    { title: 'Theme', items: [
+      { key: 'spotlightStyle', label: 'Spotlight style', desc: 'Rounded floating card, or Windows acrylic blur', type: 'select', options: [['rounded', 'Rounded card'], ['acrylic', 'Acrylic (Windows blur)']] },
+      { key: 'theme', label: 'Theme', type: 'select', options: [['system', 'Match Windows'], ['dark', 'Dark'], ['light', 'Light']] },
+      { key: 'accent', label: 'Accent colour', type: 'swatch' },
+      { key: 'tint', label: 'Spotlight glass tint', desc: 'Lower is more see-through', type: 'range', min: 0.15, max: 0.9, step: 0.05, fmt: pct },
+      { key: 'animations', label: 'Animations', desc: 'Turn off for a snappier, calmer feel', type: 'toggle' },
+    ] },
+    { title: 'Spotlight window', items: [
+      { key: 'launcherRadius', label: 'Corner rounding', type: 'range', min: 0, max: 36, step: 1, fmt: px },
+      { key: 'launcherWidth', label: 'Width', type: 'range', min: 560, max: 900, step: 20, fmt: px },
+      { key: 'launcherTop', label: 'Distance from top of screen', type: 'range', min: 5, max: 50, step: 1, fmt: (v) => v + '%' },
+      { key: 'launcherShadow', label: 'Spotlight soft shadow', desc: 'Adds a soft blended drop shadow around the spotlight bar', type: 'toggle' },
+    ] },
+  ] },
+  search: { title: 'Search', icon: 'search', groups: [
+    { title: 'What to search', items: [
+      { key: 'search.apps', label: 'Apps', type: 'toggle' },
+      { key: 'search.files', label: 'Files', type: 'toggle' },
+      { key: 'search.folders', label: 'Folders', type: 'toggle' },
+      { key: 'search.commands', label: 'Commands and widget toggles', type: 'toggle' },
+      { key: 'search.calc', label: 'Calculator', desc: 'Try typing 12*7+3', type: 'toggle' },
+      { key: 'search.recents', label: 'Show frequent items when empty', type: 'toggle' },
+    ] },
+    { title: 'Results', items: [
+      { key: 'search.maxResults', label: 'Maximum results', type: 'range', min: 4, max: 10, step: 1, fmt: (v) => v },
+      { key: 'search.web', label: 'Web search fallback', type: 'toggle' },
+      { key: 'search.engine', label: 'Search engine', type: 'select', options: [['google', 'Google'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave']] },
+    ] },
+  ] },
+};
+
+const WIDGET_OPTS = {
+  clock: [
+    { key: 'widgetOpts.clock.h24', label: '24-hour time', type: 'toggle' },
+    { key: 'widgetOpts.clock.seconds', label: 'Show seconds', type: 'toggle' },
+    { key: 'widgetOpts.clock.analog', label: 'Analog face', type: 'toggle' },
+  ],
+  worldclock: [
+    { key: 'widgetOpts.worldclock.zones', label: 'Time zones', desc: 'Comma-separated IANA timezone names (e.g. America/New_York, Europe/London, Asia/Tokyo, Australia/Sydney)', type: 'text' },
+  ],
+  weather: [
+    { key: 'widgetOpts.weather.city', label: 'City location', desc: 'Type "auto" to use your detected location, or enter any city name (e.g. London, New York, Tokyo)', type: 'text' },
+    { key: 'widgetOpts.weather.units', label: 'Units', type: 'select', options: [['c', 'Celsius, km/h'], ['f', 'Fahrenheit, mph']] },
+  ],
+  system: [
+    { key: 'widgetOpts.system.graph', label: 'CPU history graph', type: 'toggle' },
+    { key: 'widgetOpts.system.battery', label: 'Show battery', type: 'toggle' },
+    { key: 'widgetOpts.system.info', label: 'Hardware details', desc: 'Processor, memory and graphics lines', type: 'toggle' },
+    { key: 'widgetOpts.system.gpu', label: 'GPU gauge', desc: 'NVIDIA GPUs only', type: 'toggle' },
+  ],
+  specs: [
+    ['rig', 'GeForce NOW rig'], ['host', 'Device name'], ['user', 'User name'], ['os', 'Windows version'], ['cpu', 'Processor'], ['gpu', 'Graphics card'],
+    ['ram', 'Memory'], ['screen', 'Display'], ['ip', 'IP address'], ['uptime', 'Uptime'],
+  ].map(([k, l]) => ({ key: 'widgetOpts.specs.' + k, label: l, type: 'toggle' })),
+  calendar: [{ key: 'widgetOpts.calendar.mondayFirst', label: 'Week starts on Monday', type: 'toggle' }],
+  countdown: [
+    { key: 'widgetOpts.countdown.title', label: 'Event name', type: 'text' },
+    { key: 'widgetOpts.countdown.date', label: 'Date', desc: 'Format YYYY-MM-DD', type: 'text' },
+  ],
+};
+
+function lucide(name, size = 16) {
+  const I = {
+    settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    widgets: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    updates: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+    logs: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12h4"/><path d="M10 16h4"/>',
+  };
+  const body = I[name] || I.settings;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle">${body}</svg>`;
+}
+
+const get = (key) => key.split('.').reduce((o, k) => o?.[k], state.prefs);
+const set = (key, v) => window.api.setSetting(key, v);
+
+function control(item) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ctl';
+  let input;
+  const reg = (fn) => controls.push({ item, fn });
+  switch (item.type) {
+    case 'toggle': {
+      wrap.innerHTML = '<label class="sw"><input type="checkbox"><i></i></label>';
+      input = wrap.querySelector('input');
+      input.onchange = () => (item.widget ? window.api.toggleWidget(item.widget) : set(item.key, input.checked));
+      reg(() => { input.checked = item.widget ? !!state.open[item.widget] : !!get(item.key); });
+      break;
+    }
+    case 'select': {
+      input = document.createElement('select');
+      item.options.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; input.append(o); });
+      input.onchange = () => set(item.key, input.value);
+      wrap.append(input);
+      reg(() => { input.value = get(item.key); });
+      break;
+    }
+    case 'info': {
+      const s = document.createElement('span');
+      s.id = 'instv';
+      s.className = 'val';
+      wrap.append(s);
+      break;
+    }
+    case 'wsize': {
+      input = document.createElement('select');
+      [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; input.append(o); });
+      input.style.minWidth = '120px';
+      input.onchange = () => window.api.setWidgetSize(item.widget, input.value);
+      wrap.append(input);
+      reg(() => { input.value = state.sizes[item.widget] || 'm'; });
+      break;
+    }
+    case 'range': {
+      input = document.createElement('input');
+      input.type = 'range'; input.min = item.min; input.max = item.max; input.step = item.step;
+      const val = document.createElement('span');
+      val.className = 'val';
+      input.oninput = () => { val.textContent = item.fmt(Number(input.value)); set(item.key, Number(input.value)); };
+      wrap.append(input, val);
+      reg(() => { if (document.activeElement !== input) input.value = get(item.key); val.textContent = item.fmt(Number(get(item.key))); });
+      break;
+    }
+    case 'text': {
+      input = document.createElement('input');
+      input.type = 'text';
+      let t;
+      input.oninput = () => { clearTimeout(t); t = setTimeout(() => set(item.key, input.value), 600); };
+      wrap.append(input);
+      reg(() => { if (document.activeElement !== input) input.value = get(item.key); });
+      break;
+    }
+    case 'swatch': {
+      const box = document.createElement('div');
+      box.className = 'sws';
+      SWATCHES.forEach((c) => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.onclick = () => set(item.key, c); box.append(b); });
+      const pick = document.createElement('input');
+      pick.type = 'color';
+      pick.oninput = () => set(item.key, pick.value);
+      box.append(pick);
+      wrap.append(box);
+      reg(() => { box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === get(item.key))); pick.value = get(item.key); });
+      break;
+    }
+    case 'button': {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = item.btn || 'Reset';
+      b.onclick = item.action;
+      wrap.append(b);
+      break;
+    }
+    case 'salsanow': {
+      wrap.innerHTML = '<label class="sw"><input type="checkbox" id="sn-chk"><i></i></label><span class="val" id="sn-stat" style="min-width:60px"></span>';
+      const input = wrap.querySelector('#sn-chk');
+      const stat = wrap.querySelector('#sn-stat');
+      const refreshStatus = () => {
+        window.api.getStartupStatus().then((st) => {
+          if (!st.available) {
+            input.disabled = true;
+            stat.textContent = 'Not in SalsaNOW';
+            stat.style.color = 'var(--muted)';
+          } else if (st.paused) {
+            input.checked = false;
+            stat.textContent = 'Paused';
+            stat.style.color = '#ff9f0a';
+          } else {
+            input.checked = st.enabled;
+            input.disabled = false;
+            stat.textContent = st.enabled ? 'Active' : 'Off';
+            stat.style.color = st.enabled ? '#30d158' : 'var(--muted)';
+          }
+        }).catch(() => {});
+      };
+      input.onchange = () => {
+        window.api.setStartupStatus(input.checked).then(() => refreshStatus());
+      };
+      reg(refreshStatus);
+      refreshStatus();
+      break;
+    }
+  }
+  return wrap;
+}
+
+function row(item) {
+  const r = document.createElement('div');
+  r.className = 'item';
+  const l = document.createElement('div');
+  l.className = 'l';
+  const b = document.createElement('b');
+  b.textContent = item.label;
+  l.append(b);
+  if (item.desc) { const s = document.createElement('small'); s.textContent = item.desc; l.append(s); }
+  r.append(l, control(item));
+  return r;
+}
+
+function group(title, items, delay) {
+  const frag = document.createDocumentFragment();
+  if (title) { const h = document.createElement('h2'); h.textContent = title; frag.append(h); }
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.style.animationDelay = delay + 'ms';
+  items.forEach((i) => card.append(row(i)));
+  frag.append(card);
+  return frag;
+}
+
+function widgetControls(t) {
+  const box = document.createElement('div');
+  box.style.cssText = 'display:flex;align-items:center;gap:16px';
+  box.append(control({ type: 'wsize', widget: t }), control({ type: 'toggle', widget: t }));
+  return box;
+}
+
+function updatesPage() {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Updates';
+  main.append(h1);
+  const card = document.createElement('div');
+  card.className = 'card upd';
+  card.innerHTML = '<div class="upd-row"><div class="upd-ico" id="ui"></div><div class="upd-txt"><b id="ut"></b><small id="us"></small></div></div>'
+    + '<div class="upbar" id="upbar" hidden><i id="upfill"></i></div>'
+    + '<div class="upd-btns"><button class="btn" id="ucheck">Check for updates</button><button class="btn primary" id="uinstall" hidden>Restart and install</button></div>';
+  main.append(card);
+  document.getElementById('ucheck').onclick = () => window.api.checkUpdates();
+  document.getElementById('uinstall').onclick = () => window.api.installUpdate();
+  const info = document.createElement('div');
+  info.className = 'card';
+  info.append(row({ label: 'Installed version', desc: 'Updates come from the SalsaSpotlight GitHub releases', type: 'info' }));
+  main.append(info);
+}
+
+function updateUI() {
+  const t = document.getElementById('ut');
+  if (!t) return;
+  const u = state.update;
+  const M = {
+    idle: ['⬆️', `Version ${u.version}`, 'Press "Check for updates" to look for a newer version.'],
+    checking: ['🔄', 'Checking for updates...', `Current version ${u.version}`],
+    downloading: ['⬇️', `Downloading version ${u.latest || ''}`, `${u.percent}% complete`],
+    ready: ['✅', `Version ${u.latest} is ready`, 'Restart to install it now. It also installs when you quit.'],
+    uptodate: ['👍', 'You are up to date', `SalsaSpotlight ${u.version} is the latest version.`],
+    error: ['⚠️', 'Could not check for updates', u.error || 'Check your internet connection and try again.'],
+    dev: ['🛠️', 'Updates work in the installed app', `Running from source (${u.version}).`],
+  };
+  const [icon, title, sub] = M[u.status] || M.idle;
+  document.getElementById('ui').textContent = icon;
+  t.textContent = title;
+  document.getElementById('us').textContent = sub;
+  document.getElementById('ui').classList.toggle('spin', u.status === 'checking');
+  const bar = document.getElementById('upbar');
+  bar.hidden = u.status !== 'downloading';
+  document.getElementById('upfill').style.width = u.percent + '%';
+  document.getElementById('uinstall').hidden = u.status !== 'ready';
+  const check = document.getElementById('ucheck');
+  check.disabled = u.status === 'checking' || u.status === 'downloading';
+  const v = document.getElementById('instv');
+  if (v) v.textContent = u.version;
+}
+
+function widgetPage() {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Widgets';
+  main.append(h1);
+  main.append(group('Placement', [
+    { key: 'widgetMode', label: 'Where widgets appear', desc: 'Desktop: stay on the desktop, behind your apps. Always on top: float over windows. Peek key: hidden until you press the peek shortcut.', type: 'select',
+      options: [['desktop', 'Desktop only'], ['top', 'Always on top'], ['peek', 'Only when peeking']] },
+    { key: 'peekKey', label: 'Peek shortcut', desc: 'Shows or hides all widgets over your windows from anywhere', type: 'select', options: PEEK_KEYS },
+    { key: 'widgetOpacity', label: 'Widget opacity', type: 'range', min: 0.4, max: 1, step: 0.05, fmt: pct },
+    { key: 'widgetScale', label: 'Widget size', type: 'range', min: 0.7, max: 1.6, step: 0.05, fmt: pct },
+    { key: 'autoScale', label: 'Scale to my screen', desc: 'Sizes widgets for the monitor or TV they are on', type: 'toggle' },
+  ], 0));
+  const st = document.createElement('div');
+  st.className = 'item';
+  st.innerHTML = '<div class="l"><b>Desktop pinning</b><small>Needs PowerShell. If unavailable, use the peek shortcut.</small></div><span class="status" id="poll"></span>';
+  main.lastChild.append(st);
+  main.append(group('Look', [
+    { key: 'widgetRadius', label: 'Corner rounding', type: 'range', min: 0, max: 44, step: 1, fmt: px },
+    { key: 'widgetBorder', label: 'Edge highlight', type: 'toggle' },
+    { key: 'widgetShadow', label: 'Drop shadow', type: 'toggle' },
+  ], 30));
+  main.append(group('Grid', [
+    { key: 'snapToGrid', label: 'Snap to grid', desc: 'The grid is sized from your screen, so layouts fit any monitor', type: 'toggle' },
+    { key: 'gridCollisions', label: 'Push widgets out of the way', desc: 'Dropping a widget on another moves it to the nearest free spot', type: 'toggle' },
+    { key: 'arrangeAnchor', label: 'Auto-arrange origin', desc: 'Where widgets cluster when auto-arranged', type: 'select',
+      options: [['top-right', 'Top Right (macOS default)'], ['top-left', 'Top Left'], ['bottom-right', 'Bottom Right'], ['bottom-left', 'Bottom Left'], ['center', 'Centered']] },
+    { type: 'button', label: 'Auto-arrange widgets', desc: 'Tidy every open widget into the grid according to size and priority', btn: 'Arrange Now', action: () => window.api.arrange() },
+  ], 45));
+  const h2 = document.createElement('h2');
+  h2.textContent = 'Your widgets (right-click a widget to resize it)';
+  main.append(h2);
+  Object.entries(state.widgets).forEach(([t, title], i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.animationDelay = 60 + i * 30 + 'ms';
+    const wh = document.createElement('div');
+    wh.className = 'wh';
+    wh.innerHTML = '<b></b>';
+    wh.firstChild.textContent = title;
+    wh.append(widgetControls(t));
+    card.append(wh);
+    (WIDGET_OPTS[t] || []).forEach((o) => { const r = row(o); r.style.borderTop = '1px solid var(--line)'; card.append(r); });
+    main.append(card);
+  });
+}
+
+function logsPage() {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Logs';
+  main.append(h1);
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.style.padding = '18px';
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div>
+        <b style="font-size:14px">Application & Error Logs</b>
+        <small id="lp" style="display:block;color:var(--muted);font-size:11px;margin-top:2px"></small>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="lcopy">Copy</button>
+        <button class="btn" id="lclear">Clear</button>
+        <button class="btn" id="lopen">Open Folder</button>
+      </div>
+    </div>
+    <textarea id="ltxt" readonly style="width:100%;height:340px;background:rgba(0,0,0,0.3);border:1px solid var(--line);border-radius:8px;padding:12px;color:#f0f0f5;font-family:Consolas,monospace;font-size:11.5px;resize:none;outline:0;user-select:text"></textarea>
+  `;
+  main.append(card);
+  const txt = card.querySelector('#ltxt');
+  const pathEl = card.querySelector('#lp');
+  const refreshLogs = () => {
+    window.api.readLogs().then((res) => {
+      pathEl.textContent = res.path;
+      txt.value = res.content || 'Log file is empty.';
+      txt.scrollTop = txt.scrollHeight;
+    }).catch((e) => { txt.value = e.message; });
+  };
+  card.querySelector('#lcopy').onclick = () => {
+    navigator.clipboard.writeText(txt.value);
+    const b = card.querySelector('#lcopy');
+    b.textContent = 'Copied!';
+    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+  };
+  card.querySelector('#lclear').onclick = () => {
+    window.api.clearLogs();
+    refreshLogs();
+  };
+  card.querySelector('#lopen').onclick = () => window.api.openLogFolder();
+  refreshLogs();
+}
+
+function showPage() {
+  controls = [];
+  main.replaceChildren();
+  main.scrollTop = 0;
+  nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+  if (page === 'widgets') widgetPage();
+  else if (page === 'updates') updatesPage();
+  else if (page === 'logs') logsPage();
+  else {
+    const h1 = document.createElement('h1');
+    h1.textContent = PAGES[page].title;
+    main.append(h1);
+    PAGES[page].groups.forEach((g, i) => main.append(group(g.title, g.items, i * 60)));
+  }
+  refresh();
+}
+
+function refresh() {
+  updateUI();
+  controls.forEach((c) => c.fn());
+  const p = document.getElementById('poll');
+  if (p) { p.textContent = state.poller ? 'Working' : 'Unavailable'; p.className = 'status ' + (state.poller ? 'ok' : 'no'); }
+  document.documentElement.style.setProperty('--accent', state.prefs.accent);
+}
+
+function init(s) {
+  const first = !state;
+  state = s;
+  if (first) {
+    const all = { ...PAGES, widgets: { title: 'Widgets', icon: 'widgets' }, updates: { title: 'Updates', icon: 'updates' }, logs: { title: 'Logs', icon: 'logs' } };
+    const want = new URLSearchParams(location.search).get('page');
+    if (want && all[want]) page = want;
+    Object.entries(all).forEach(([id, p]) => {
+      const b = document.createElement('button');
+      b.dataset.p = id;
+      b.innerHTML = `${lucide(p.icon, 16)}  <span>${esc(p.title)}</span>`;
+      b.onclick = () => { page = id; showPage(); };
+      nav.append(b);
+    });
+    showPage();
+  } else refresh();
+}
+
+window.api.onState(init);
+window.api.onGoto((p) => { if (p === 'updates' || p === 'widgets' || PAGES[p]) { page = p; showPage(); } });
+window.api.getState().then((s) => { if (!state) init(s); });
