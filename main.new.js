@@ -11,6 +11,7 @@ const { validateDashboardLayout } = require('./dashboard-layout');
 const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
 const { writeSettingsAtomically } = require('./settings-storage');
 const { activateWindow } = require('./launcher-activation');
+const { getWindowsSettingsActions, getWindowsSettingsCommands, getWindowsSettingsUri } = require('./windows-settings');
 const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
 
 const STARTUP_STABLE_RUN_MS = 10 * 60 * 1000;
@@ -75,6 +76,7 @@ function supportedCommandActions() {
   return [
     'winsettings', 'prefs', 'dashboard', 'taskmgr', 'update', 'lock', 'peek',
     'spawn', 'hideall', 'resetlayout', 'reindex', 'screenshot', 'quit',
+    ...getWindowsSettingsActions(),
     ...Object.keys(WIDGETS).map((type) => `w-${type}`),
   ];
 }
@@ -322,6 +324,7 @@ function armIndexTimer() {
 function commandList(q = '') {
   return [
     { id: 'winsettings', title: 'Windows Settings', sub: 'Open Windows Settings', kw: 'control panel system preferences' },
+    ...getWindowsSettingsCommands(q),
     { id: 'prefs', title: 'Spotlight Settings', sub: 'Customize Spotlight and widgets', kw: 'preferences options customize configure settings' },
     { id: 'dashboard', title: 'Open dashboard', sub: 'Open your widget dashboard', kw: 'widgets layout workspace home' },
     { id: 'taskmgr', title: 'Task Manager', sub: 'Open Task Manager', kw: 'processes performance tasks' },
@@ -1288,6 +1291,11 @@ async function takeScreenshot() {
   } catch (e) { logError(e); }
 }
 function runCommand(id) {
+  const settingsUri = getWindowsSettingsUri(id);
+  if (settingsUri) {
+    shell.openExternal(settingsUri).catch(logError);
+    return;
+  }
   switch (id) {
     case 'winsettings': shell.openExternal('ms-settings:'); break;
     case 'prefs': openSettings(); break;

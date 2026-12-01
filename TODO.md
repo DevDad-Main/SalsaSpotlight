@@ -58,6 +58,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Weather, clock, calendar and system monitor options are configurable; fabricated calendar events were removed
 - ✅ Spotlight details show file metadata and folder contents, with clipboard previews masking likely secrets
 - ✅ Settings has focused navigation, a live Spotlight preview, appearance presets and validated built-in command aliases
+- ✅ Search can open common Windows Settings pages directly, including display, sound, network, accessibility and update settings
 - ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
 - ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
 - ✅ Prevent duplicate Spotlight windows by gating secondary-process startup and making activation focus an existing window
@@ -132,7 +133,8 @@ Create a cohesive polished search surface inspired by WacOS's visual quality, bu
 - [x] Improve matched-character highlighting
 - [x] Add a clear "best match" primary result treatment
 - [ ] Add application categories and pinned/frequent applications
-- [ ] Improve Windows settings/tool discovery and icons
+- [x] Add searchable deep links for common Windows Settings pages
+- [ ] Improve Windows settings/tool icons and complete indexing parity
 - [ ] Add query suggestions for typos and incomplete input
 - [x] Make result count and result priority understandable
 - [x] Improve assistive text for screen readers
@@ -254,7 +256,8 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [ ] Improve typo ranking and multi-word matching
 - [ ] Add abbreviations and acronyms
 - [ ] Add Windows executable aliases
-- [ ] Add Start Menu, Control Panel and Windows Settings indexing parity
+- [x] Add searchable deep links to common Windows Settings pages
+- [ ] Complete Start Menu, Control Panel and Windows Settings indexing parity
 - [ ] Improve file index freshness and incremental indexing
 - [ ] Add optional search exclusions
 - [ ] Add recent, top, downloaded and modified file sources
