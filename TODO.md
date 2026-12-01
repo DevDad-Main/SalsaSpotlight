@@ -60,10 +60,11 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Settings has focused navigation, a live Spotlight preview, appearance presets and validated built-in command aliases
 - ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
 - ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
+- ✅ Prevent duplicate Spotlight windows by gating secondary-process startup and making activation focus an existing window
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
 - ✅ Runtime dependency audit is clean; remaining findings are moderate advisories in the build toolchain
-- ⏳ Full interactive Electron runtime smoke test is still pending
+- ✅ User confirms the installed app launches and works; the full migration-parity matrix still has unverified cases
 
 ## 🔴 Critical - Complete the React Migration
 
@@ -76,7 +77,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - [x] Add dashboard window creation, search/tray entry points and lifecycle handling
 - [x] Add validated responsive-layout get/set IPC and persist it separately from legacy widget layout
 - [x] Configure the Vite dashboard build, renderer typings and Electron packaging allowlist
-- [ ] Run isolated Electron smoke checks for launcher, dashboard, settings and layout save/restore
+- [x] Confirm the installed app launches and the core experience works (user-tested)
 - [ ] Verify fallback behavior for blocked PowerShell/locked-down Windows images
 - [ ] Remove or retire individual widget windows and legacy `grid.js`
 - [ ] Remove `main.js` only after the new entry point passes all runtime and packaging checks

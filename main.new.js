@@ -10,6 +10,7 @@ const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
 const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
 const { writeSettingsAtomically } = require('./settings-storage');
+const { activateWindow } = require('./launcher-activation');
 const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
 
 const STARTUP_STABLE_RUN_MS = 10 * 60 * 1000;
@@ -26,7 +27,8 @@ function scheduleStartupStableClear() {
 
 let updateReady = null;
 const updateInfo = { status: 'idle', latest: null, percent: 0, error: '', checkedAt: 0 };
-if (!app.requestSingleInstanceLock()) app.quit();
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
 
 function logError(e) {
   try { fs.appendFileSync(path.join(app.getPath('userData'), 'error.log'), `${new Date().toISOString()} ${e?.stack || e}\n`); } catch { /* ignore */ }
@@ -156,7 +158,7 @@ const DEFAULTS = {
 };
 
 let win, tray, settingsWin, desktopWin, dashboardWin, quitting = false;
-let pendingTour = false, tourOpen = false;
+let pendingTour = false, tourOpen = false, pendingSpotlightActivation = false;
 let items = [];
 let openWidgets = new Set();       // widget types currently shown on desktop
 let settings = { usage: {}, widgets: {} };
@@ -597,18 +599,19 @@ const winWidth = () => prefs.launcherWidth + PAD() * 2;
 
 function createWindow() {
   const acrylic = prefs.spotlightEffect === 'acrylic';
-  win = new BrowserWindow({
+  const launcher = new BrowserWindow({
     width: winWidth(), height: 70 + PAD() * 2, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
     ...(acrylic ? { backgroundMaterial: 'acrylic', roundedCorners: true, thickFrame: false } : { transparent: true, hasShadow: false }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false },
   });
-  win.setMenu(null);
-  win.setAlwaysOnTop(true, 'screen-saver'); // stays above fullscreen games
-  if (!app.isPackaged && process.env.VITE_LAUNCHER_URL) win.loadURL(process.env.VITE_LAUNCHER_URL);
-  else win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.on('blur', () => win.hide());
-  win.on('hide', () => { keysPanelAnchorY = null; });
-  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  win = launcher;
+  launcher.setMenu(null);
+  launcher.setAlwaysOnTop(true, 'screen-saver'); // stays above fullscreen games
+  if (!app.isPackaged && process.env.VITE_LAUNCHER_URL) launcher.loadURL(process.env.VITE_LAUNCHER_URL);
+  else launcher.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  launcher.on('blur', () => { if (!launcher.isDestroyed()) launcher.hide(); });
+  launcher.on('hide', () => { keysPanelAnchorY = null; });
+  launcher.on('close', (e) => { if (!quitting) { e.preventDefault(); launcher.hide(); } });
 }
 
 function positionLauncher() {
@@ -617,15 +620,31 @@ function positionLauncher() {
   win.setPosition(Math.round(d.x + (d.width - winWidth()) / 2), Math.round(d.y + d.height * (prefs.launcherTop / 100) - PAD()));
 }
 
+function showSpotlight() {
+  activateWindow(win, (launcher) => {
+    const h = Math.max(70 + PAD() * 2, launcherHeight);
+    launcher.setContentSize(winWidth(), h);
+    positionLauncher();
+    launcher.show();
+    launcher.focus();
+    launcher.moveTop();
+    launcher.webContents.send('shown');
+  });
+}
+
+function activateSpotlight() {
+  if (!win || win.isDestroyed()) {
+    pendingSpotlightActivation = true;
+    return;
+  }
+  pendingSpotlightActivation = false;
+  showSpotlight();
+}
+
 function toggle() {
+  if (!win || win.isDestroyed()) return;
   if (win.isVisible()) return win.hide();
-  const h = Math.max(70 + PAD() * 2, launcherHeight);
-  win.setContentSize(winWidth(), h);
-  positionLauncher();
-  win.show();
-  win.focus();
-  win.moveTop();
-  win.webContents.send('shown');
+  showSpotlight();
 }
 
 function openSettings(page) {
@@ -1361,11 +1380,7 @@ ipcMain.on('resize', (_e, h, w, fitHeight) => {
   }
 });
 ipcMain.on('hide', () => win.hide());
-ipcMain.on('show-spotlight', () => {
-  if (!win || win.isDestroyed()) return;
-  if (!win.isVisible()) toggle();
-  else { win.focus(); win.moveTop(); }
-});
+ipcMain.on('show-spotlight', activateSpotlight);
 ipcMain.on('close-widget', (_e, type) => toggleWidget(String(type)));
 ipcMain.on('set-click-through', (_e, ignore) => {
   if (desktopWin && !desktopWin.isDestroyed()) desktopWin.setIgnoreMouseEvents(!!ignore, { forward: true });
@@ -1798,12 +1813,13 @@ function registerKeys() {
 }
 
 // ---------- lifecycle ----------
-app.whenReady().then(() => {
+if (hasSingleInstanceLock) app.whenReady().then(() => {
   const firstRun = !fs.existsSync(settingsFile());
   pendingTour = firstRun;
   loadSettings();
   nativeTheme.themeSource = prefs.theme;
   createWindow();
+  if (pendingSpotlightActivation) activateSpotlight();
   createDesktopWindow();
   createTray();
   screen.on('display-metrics-changed', relayoutAll);
@@ -1835,6 +1851,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', (event) => {
+  if (!hasSingleInstanceLock) return;
   quitting = true;
   if (settingsFlushedBeforeQuit) return;
   event.preventDefault();
@@ -1845,6 +1862,6 @@ app.on('before-quit', (event) => {
     app.quit();
   });
 });
-app.on('second-instance', () => { if (win && !win.isVisible()) toggle(); });
+app.on('second-instance', () => { if (hasSingleInstanceLock) activateSpotlight(); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); poller?.kill(); });
 app.on('window-all-closed', (e) => e.preventDefault());
