@@ -7,15 +7,14 @@ interface PhotosWidgetProps {
 }
 
 const MEMORY_PHOTOS = [
-  { url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80', title: 'Yosemite Valley Trip', location: 'California, USA', date: '3 years ago' },
-  { url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=800&q=80', title: 'Tokyo Night Walk', location: 'Tokyo, Japan', date: '1 year ago' },
-  { url: 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=80', title: 'Swiss Alps Hiking', location: 'Zermatt, Switzerland', date: '2 years ago' },
-  { url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80', title: 'Santorini Sunset', location: 'Santorini, Greece', date: '4 years ago' },
+  { title: 'Yosemite Valley Trip', location: 'California, USA', date: '3 years ago', background: 'radial-gradient(circle at 30% 20%, #bae6fd99, transparent 38%), linear-gradient(145deg, #1d4ed8, #164e63 55%, #14532d)' },
+  { title: 'Tokyo Night Walk', location: 'Tokyo, Japan', date: '1 year ago', background: 'radial-gradient(circle at 72% 24%, #f0abfc99, transparent 24%), linear-gradient(145deg, #312e81, #7c2d12 55%, #111827)' },
+  { title: 'Swiss Alps Hiking', location: 'Zermatt, Switzerland', date: '2 years ago', background: 'radial-gradient(circle at 52% 18%, #f8fafcaa, transparent 30%), linear-gradient(145deg, #64748b, #0f766e 58%, #172554)' },
+  { title: 'Santorini Sunset', location: 'Santorini, Greece', date: '4 years ago', background: 'radial-gradient(circle at 70% 22%, #fde68aaa, transparent 28%), linear-gradient(145deg, #be123c, #7c3aed 58%, #1e3a8a)' },
 ];
 
 export function PhotosWidget({ prefs }: PhotosWidgetProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -28,12 +27,7 @@ export function PhotosWidget({ prefs }: PhotosWidgetProps) {
 
   return (
     <GlassCard prefs={prefs} className="relative h-full rounded-2xl overflow-hidden p-0 group">
-      <img
-        src={photo.url}
-        alt={photo.title}
-        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-        onLoad={() => setLoaded(true)}
-      />
+      <div className="absolute inset-0 transition-transform duration-700 group-hover:scale-105" style={{ background: photo.background }} />
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
       <div className="absolute bottom-0 left-0 right-0 p-6">
         <div className="flex items-center gap-2 text-white/70 text-[10px] font-semibold tracking-wider uppercase mb-2">

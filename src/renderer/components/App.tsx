@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ResponsiveGridLayout } from 'react-grid-layout';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import { 
   Sun, Moon, Cloud, Calendar, Cpu, Image as ImageIcon, Music, CheckSquare, 
   Battery, Wifi, Search, MoreHorizontal, Plus, RefreshCw, Layers, Shield,
-  Grid, Move, Trash2, Edit3, Settings, Command, Bell, Volume2, X, 
+  Grid, Move, Trash2, Edit3, Settings, Command, Bell, Volume2, X, Clock,
   ChevronLeft, ChevronRight, Maximize2, Minimize2
 } from 'lucide-react';
 import { GlassCard } from './GlassCard';
@@ -17,6 +17,8 @@ import { TasksWidget } from './widgets/TasksWidget';
 import { MusicWidget } from './widgets/MusicWidget';
 import { ClockWidget } from './widgets/ClockWidget';
 import { CN } from '../utils/cn';
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const WIDGET_SIZES = {
   small: { w: 2, h: 2, name: 'Small (2×2)' },
@@ -45,6 +47,8 @@ const INITIAL_LAYOUT = [
 
 const BREAKPOINTS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
 const COLS = { lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 };
+const BREAKPOINT_KEYS = ['lg', 'md', 'sm', 'xs', 'xxs'] as const;
+type Breakpoint = (typeof BREAKPOINT_KEYS)[number];
 
 interface WidgetItem {
   i: string;
@@ -59,17 +63,41 @@ interface WidgetItem {
   static?: boolean;
 }
 
-interface AppProps {
-  prefs: any;
-  setPrefs: (prefs: any) => void;
+type ResponsiveLayouts = Record<Breakpoint, WidgetItem[]>;
+
+function isWidgetItem(value: unknown): value is WidgetItem {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.i === 'string' && ['x', 'y', 'w', 'h'].every((key) => Number.isInteger(item[key]));
 }
 
-export default function App({ prefs, setPrefs }: AppProps) {
-  const [layout, setLayout] = useState<WidgetItem[]>(INITIAL_LAYOUT);
+function normalizeLayouts(value: unknown): ResponsiveLayouts {
+  const saved = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+  const result = {} as ResponsiveLayouts;
+  for (const breakpoint of BREAKPOINT_KEYS) {
+    const stored = saved[breakpoint];
+    result[breakpoint] = Array.isArray(stored) && stored.every(isWidgetItem)
+      ? stored.map((item) => ({ ...item }))
+      : INITIAL_LAYOUT.map((item) => ({ ...item }));
+  }
+  return result;
+}
+
+interface AppProps {
+  prefs: any;
+}
+
+export default function App({ prefs }: AppProps) {
+  const [layouts, setLayouts] = useState<ResponsiveLayouts>(() => normalizeLayouts(prefs.dashboardLayout));
+  const [breakpoint, setBreakpoint] = useState<Breakpoint>('lg');
+  const [layout, setLayout] = useState<WidgetItem[]>(() => normalizeLayouts(prefs.dashboardLayout).lg);
   const [isEditMode, setIsEditMode] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; widgetId: string } | null>(null);
   const [time, setTime] = useState(new Date());
   const [mounted, setMounted] = useState(false);
+  const layoutSignature = JSON.stringify(prefs.dashboardLayout ?? null);
 
   useEffect(() => {
     setMounted(true);
@@ -78,14 +106,31 @@ export default function App({ prefs, setPrefs }: AppProps) {
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
-    window.api?.getState().then((s: any) => setPrefs(s.prefs));
-    window.api?.onState((s: any) => setPrefs(s.prefs));
-  }, [mounted, setPrefs]);
+    const restored = normalizeLayouts(prefs.dashboardLayout);
+    setLayouts(restored);
+    setLayout(restored[breakpoint]);
+  }, [layoutSignature]);
 
-  const handleLayoutChange = useCallback((newLayout: WidgetItem[]) => {
-    setLayout(newLayout);
-  }, []);
+  const saveLayouts = useCallback((next: ResponsiveLayouts) => {
+    setLayouts(next);
+    setLayout(next[breakpoint]);
+    window.api?.saveDashboardLayout(next).catch((error: unknown) => {
+      console.error('Dashboard layout could not be saved:', error);
+    });
+  }, [breakpoint]);
+
+  const updateLayouts = useCallback((update: (items: WidgetItem[], bp: Breakpoint) => WidgetItem[]) => {
+    const next = normalizeLayouts(Object.fromEntries(
+      BREAKPOINT_KEYS.map((bp) => [bp, update(layouts[bp], bp)])
+    ));
+    saveLayouts(next);
+  }, [layouts, saveLayouts]);
+
+  const handleLayoutChange = useCallback((newLayout: readonly WidgetItem[], allLayouts: Partial<Record<string, readonly WidgetItem[]>>) => {
+    const next = normalizeLayouts(allLayouts);
+    next[breakpoint] = newLayout.map((item) => ({ ...item }));
+    saveLayouts(next);
+  }, [breakpoint, saveLayouts]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent, widgetId: string) => {
     e.preventDefault();
@@ -97,38 +142,40 @@ export default function App({ prefs, setPrefs }: AppProps) {
 
   const changeWidgetSize = useCallback((widgetId: string, newSize: keyof typeof WIDGET_SIZES) => {
     const sizeConfig = WIDGET_SIZES[newSize];
-    setLayout(prev => prev.map(item => 
-      item.i === widgetId ? { ...item, w: sizeConfig.w, h: sizeConfig.h } : item
-    ));
+    updateLayouts((items, bp) => items.map((item) => {
+      if (item.i !== widgetId) return item;
+      const w = Math.min(sizeConfig.w, COLS[bp]);
+      return { ...item, x: Math.min(item.x, COLS[bp] - w), w, h: sizeConfig.h };
+    }));
     closeContextMenu();
-  }, [closeContextMenu]);
+  }, [closeContextMenu, updateLayouts]);
 
   const removeWidget = useCallback((widgetId: string) => {
-    setLayout(prev => prev.filter(item => item.i !== widgetId));
+    updateLayouts((items) => items.filter((item) => item.i !== widgetId));
     closeContextMenu();
-  }, [closeContextMenu]);
+  }, [closeContextMenu, updateLayouts]);
 
-  const addWidget = useCallback((size: keyof typeof WIDGET_SIZES = 'small') => {
-    const newId = `widget-${Date.now()}`;
+  const addWidget = useCallback((size: keyof typeof WIDGET_SIZES = 'small', widgetTypeId?: string) => {
+    const widgetType = WIDGET_TYPES.find((type) => type.id === widgetTypeId)
+      || WIDGET_TYPES[Math.floor(Math.random() * WIDGET_TYPES.length)];
+    const newId = `${widgetType.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const sizeConfig = WIDGET_SIZES[size];
-    const type = WIDGET_TYPES[Math.floor(Math.random() * WIDGET_TYPES.length)];
-    setLayout(prev => [{
+    updateLayouts((items, bp) => [{
       i: newId,
       x: 0,
       y: 0,
-      w: sizeConfig.w,
+      w: Math.min(sizeConfig.w, COLS[bp]),
       h: sizeConfig.h,
-      minW: sizeConfig.w,
-      minH: sizeConfig.h,
-    }, ...prev]);
-  }, []);
+      minW: 1,
+      minH: 1,
+    }, ...items]);
+  }, [updateLayouts]);
 
   const renderWidget = useCallback((widgetId: string) => {
     const layoutItem = layout.find(l => l.i === widgetId);
     if (!layoutItem) return null;
 
-    const widgetType = WIDGET_TYPES.find(t => widgetId.startsWith(t.id) || t.id === widgetId) || WIDGET_TYPES[0];
-    const isCustom = widgetId.startsWith('widget-');
+    const widgetType = WIDGET_TYPES.find((type) => widgetId === type.id || widgetId.startsWith(`${type.id}-`)) || WIDGET_TYPES[0];
 
     const widgetProps = { prefs, options: prefs?.widgetOpts?.[widgetType.id] };
 
@@ -155,26 +202,17 @@ export default function App({ prefs, setPrefs }: AppProps) {
   return (
     <div className={CN('relative w-full h-full bg-cover bg-center transition-all duration-500', {
       'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900': true,
-    })} style={{
-      backgroundImage: `url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=2560&q=80')`
-    }} onClick={closeContextMenu}>
+    })} onClick={closeContextMenu}>
       
-      {/* Top macOS Menu Bar */}
-      <div className="h-7 w-full bg-black/30 backdrop-blur-md border-b border-white/10 text-white flex items-center justify-between px-4 text-xs font-medium z-50">
-        <div className="flex items-center space-x-4">
-          <span className="font-bold text-sm"></span>
-          <span className="font-semibold">Finder</span>
-          <span className="hover:opacity-80 cursor-pointer">File</span>
-          <span className="hover:opacity-80 cursor-pointer">Edit</span>
-          <span className="hover:opacity-80 cursor-pointer">View</span>
-          <span className="hover:opacity-80 cursor-pointer">Go</span>
-          <span className="hover:opacity-80 cursor-pointer">Window</span>
-          <span className="hover:opacity-80 cursor-pointer">Help</span>
+      <div className="dashboard-titlebar h-10 w-full bg-black/30 backdrop-blur-md border-b border-white/10 text-white flex items-center justify-between px-4 text-xs font-medium z-50">
+        <div className="flex items-center space-x-3">
+          <span className="font-semibold tracking-wide">SalsaSpotlight</span>
+          <span className="text-white/50">Dashboard</span>
         </div>
         <div className="flex items-center space-x-3 text-xs">
           <button 
             onClick={() => setIsEditMode(!isEditMode)} 
-            className={CN('px-2 py-0.5 rounded transition', {
+            className={CN('no-drag px-2 py-1 rounded transition', {
               'bg-amber-500/80 text-black font-semibold': isEditMode,
               'bg-white/10 hover:bg-white/20': !isEditMode,
             })}
@@ -185,6 +223,14 @@ export default function App({ prefs, setPrefs }: AppProps) {
           <Battery className="w-3.5 h-3.5" />
           <Search className="w-3.5 h-3.5" />
           <span>{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <button
+            className="no-drag rounded p-1 text-white/70 hover:bg-white/15 hover:text-white"
+            onClick={() => window.api?.closeDashboard()}
+            aria-label="Close dashboard"
+            title="Close dashboard"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -192,14 +238,19 @@ export default function App({ prefs, setPrefs }: AppProps) {
       <div className="p-8 h-[calc(100vh-60px)] overflow-auto flex justify-center items-start">
         <ResponsiveGridLayout
           className="layout"
-          layouts={{ lg: layout, md: layout, sm: layout, xs: layout, xxs: layout }}
+          layouts={layouts}
           onLayoutChange={handleLayoutChange}
+          onBreakpointChange={(nextBreakpoint) => {
+            if (!BREAKPOINT_KEYS.includes(nextBreakpoint as Breakpoint)) return;
+            const next = nextBreakpoint as Breakpoint;
+            setBreakpoint(next);
+            setLayout(layouts[next]);
+          }}
           breakpoints={BREAKPOINTS}
           cols={COLS}
           rowHeight={80}
           margin={[16, 16]}
           containerPadding={[16, 16]}
-          compactType="vertical"
           preventCollision={!prefs?.gridCollisions}
           useCSSTransforms={true}
           draggableHandle={isEditMode ? '.drag-handle' : undefined}
@@ -303,18 +354,18 @@ export default function App({ prefs, setPrefs }: AppProps) {
 
       {/* Bottom macOS Dock */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 h-14 bg-white/10 backdrop-blur-2xl border border-white/20 rounded-3xl px-4 flex items-center space-x-2 shadow-2xl z-50">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Spotlight">
+        <button onClick={() => window.api?.showSpotlight()} className="no-drag w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Open Spotlight" aria-label="Open Spotlight">
           <Command className="w-6 h-6" />
-        </div>
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-300 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Calendar">
+        </button>
+        <button onClick={() => addWidget('small', 'calendar')} className="no-drag w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-300 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Add calendar widget" aria-label="Add calendar widget">
           <Calendar className="w-6 h-6" />
-        </div>
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Music">
+        </button>
+        <button onClick={() => addWidget('small', 'music')} className="no-drag w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Add music widget" aria-label="Add music widget">
           <Music className="w-6 h-6" />
-        </div>
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Weather">
+        </button>
+        <button onClick={() => addWidget('small', 'weather')} className="no-drag w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center text-white shadow-lg cursor-pointer hover:scale-110 transition-transform" title="Add weather widget" aria-label="Add weather widget">
           <Sun className="w-6 h-6" />
-        </div>
+        </button>
         <div className="h-8 w-[1px] bg-white/20 mx-1" />
         <button 
           onClick={() => addWidget('small')}
@@ -350,7 +401,9 @@ export default function App({ prefs, setPrefs }: AppProps) {
       </div>
 
       {/* Global Styles */}
-      <style jsx global>{`
+      <style>{`
+        .dashboard-titlebar { -webkit-app-region: drag; }
+        .dashboard-titlebar .no-drag { -webkit-app-region: no-drag; }
         @keyframes wiggle {
           0% { transform: rotate(-0.5deg); }
           100% { transform: rotate(0.5deg); }

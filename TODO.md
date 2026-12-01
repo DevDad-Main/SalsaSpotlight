@@ -50,49 +50,44 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Live weather, system stats, GPU stats, storage and hardware information
 - ✅ Settings persistence in the per-user Electron data directory
 - ✅ Remote `main` is fully pulled; local work is rebased on top
+- ✅ `main.new.js` now starts from the complete working `main.js` implementation, preserving its launcher, search, widget, tray, hotkey, settings and updater behavior
+- ✅ React dashboard added with Windows branding, responsive layout persistence and dashboard IPC
+- ✅ Dashboard assets and entry point included in the Electron package configuration
+- ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
+- ✅ Runtime dependency audit is clean; remaining findings are moderate advisories in the build toolchain
+- ⏳ Full interactive Electron runtime smoke test is still pending
 
 ## 🔴 Critical - Complete the React Migration
 
-### 1. Finish `main.new.js` and switch the app to it
+### 1. Switch to and verify the migrated main process
 
-`main.new.js` is a migration draft, while `main.js` remains the current working implementation.
+`package.json` now selects `main.new.js`. It was based on the complete `main.js` implementation rather than the incomplete migration draft, then extended with the React dashboard. Keep `main.js` as a fallback until the new entry point passes runtime and packaging checks.
 
-- [ ] Complete app lifecycle and window creation
-- [ ] Port all search, ranking and action handlers from `main.js`
-- [ ] Port all `ipcMain.handle` and `ipcMain.on` handlers
-- [ ] Port tray, global shortcuts and auto-updater setup
-- [ ] Port settings load/save and state broadcasting
-- [ ] Remove or retire individual widget windows and legacy `grid.js`
-- [ ] Replace old widget toggles with a unified dashboard IPC surface
-- [ ] Replace `main.js` only after a full source smoke test
+- [x] Preserve existing launcher, search, system-data, widget IPC and event-broadcast behavior from `main.js`
+- [x] Preserve settings load/save, tray, global shortcuts and auto-updater behavior
+- [x] Add dashboard window creation, search/tray entry points and lifecycle handling
+- [x] Add validated responsive-layout get/set IPC and persist it separately from legacy widget layout
+- [x] Configure the Vite dashboard build, renderer typings and Electron packaging allowlist
+- [ ] Run isolated Electron smoke checks for launcher, dashboard, settings and layout save/restore
 - [ ] Verify fallback behavior for blocked PowerShell/locked-down Windows images
-- [ ] Remove old duplicate files after confirming migration parity
+- [ ] Remove or retire individual widget windows and legacy `grid.js`
+- [ ] Remove `main.js` only after the new entry point passes all runtime and packaging checks
 
 ### 2. Verify migration parity
 
-- [ ] Calculator
-- [ ] App, file and folder search
-- [ ] Typo tolerance and frecency ranking
-- [ ] Clipboard history
-- [ ] Show in folder
-- [ ] Windows Settings
-- [ ] Spotlight Settings
-- [ ] Task Manager
-- [ ] Lock PC
-- [ ] Update command
-- [ ] Tray menu
-- [ ] Global hotkeys
-- [ ] Widget visibility and desktop modes
-- [ ] Auto-update installation
+- [ ] Smoke-test calculator, app/file/folder search, typo tolerance and frecency
+- [ ] Smoke-test clipboard history, show-in-folder and Windows Settings
+- [ ] Smoke-test Spotlight Settings, Task Manager, Lock PC and update command
+- [ ] Smoke-test tray menu, global hotkeys and widget visibility/desktop modes
+- [ ] Smoke-test auto-update installation
 
 ### 3. Replace the dashboard and add persistence
 
-- [ ] Save the React grid layout to `settings.widgets.layout`
-- [ ] Restore layout on dashboard open
-- [ ] Broadcast layout changes through `broadcastState()`
-- [ ] Add dashboard add/remove/update/get-layout IPC
+- [x] Save the React grid layout separately as `prefs.dashboardLayout`
+- [x] Restore saved responsive layouts when the dashboard opens
+- [x] Add dashboard get/set-layout IPC and persist through settings
+- [x] Persist per-breakpoint layout without overwriting the legacy desktop widget layout
 - [ ] Persist widget options and selected sizes
-- [ ] Persist per-breakpoint layout without corrupting the desktop layout
 - [ ] Add reset-layout confirmation
 - [ ] Add layout migration for users upgrading from legacy widget windows
 

@@ -2,12 +2,14 @@
   "name": "spotlight-win",
   "version": "1.9.1",
   "description": "Spotlight-style launcher and floating desktop widgets for Windows 11",
-  "main": "main.js",
+  "main": "main.new.js",
   "author": "DevDad-Main",
   "scripts": {
     "start": "electron .",
     "dev": "concurrently \"vite\" \"vite --config vite.launcher.config.js\" \"wait-on tcp:5173 tcp:5174 && set VITE_LAUNCHER_URL=http://127.0.0.1:5174&& electron .\"",
     "build": "vite build",
+    "test": "node --test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "preview": "vite preview",
     "dist": "npm run build && electron-builder --win --publish never"
   },
@@ -19,13 +21,18 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-grid-layout": "^2.3.0",
-    "systeminformation": "^5.33.15"
+    "systeminformation": "^5.33.31"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "concurrently": "^10.0.6",
-    "electron": "^44.7.0",
-    "electron-builder": "^26.15.3",
+    "electron": "^44.11.6",
+    "electron-builder": "^26.18.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
     "vite": "^8.3.4",
     "wait-on": "^9.5.1"
   },
@@ -42,12 +49,15 @@
       "buildResources": "build"
     },
     "files": [
+      "main.new.js",
       "main.js",
+      "dashboard-layout.js",
       "grid.js",
       "startup-batch.js",
       "preload.js",
       "indexer.js",
       "renderer/**/*",
+      "dist/renderer/**/*",
       "package.json"
     ],
     "win": {

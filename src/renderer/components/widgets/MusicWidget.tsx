@@ -7,10 +7,10 @@ interface MusicWidgetProps {
 }
 
 const MOCK_TRACKS = [
-  { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', art: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=400&q=80', duration: 200 },
-  { title: 'Levitating', artist: 'Dua Lipa', album: 'Future Nostalgia', art: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80', duration: 203 },
-  { title: 'As It Was', artist: 'Harry Styles', album: 'Harry\'s House', art: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=400&q=80', duration: 168 },
-  { title: 'Bad Habits', artist: 'Ed Sheeran', album: '=', art: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80', duration: 231 },
+  { title: 'Blinding Lights', artist: 'The Weeknd', album: 'After Hours', cover: 'linear-gradient(145deg, #7c3aed, #111827 64%, #ec4899)', duration: 200 },
+  { title: 'Levitating', artist: 'Dua Lipa', album: 'Future Nostalgia', cover: 'linear-gradient(145deg, #f97316, #be185d 58%, #312e81)', duration: 203 },
+  { title: 'As It Was', artist: 'Harry Styles', album: 'Harry\'s House', cover: 'linear-gradient(145deg, #0e7490, #164e63 58%, #1e293b)', duration: 168 },
+  { title: 'Bad Habits', artist: 'Ed Sheeran', album: '=', cover: 'linear-gradient(145deg, #dc2626, #7f1d1d 58%, #111827)', duration: 231 },
 ];
 
 export function MusicWidget({ prefs }: MusicWidgetProps) {
@@ -20,7 +20,7 @@ export function MusicWidget({ prefs }: MusicWidgetProps) {
   const [volume, setVolume] = useState(0.7);
   const [liked, setLiked] = useState(false);
   const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState(false);
+  const [repeat, setRepeat] = useState<0 | 1 | 2>(0);
 
   const track = MOCK_TRACKS[trackIndex];
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -50,11 +50,14 @@ export function MusicWidget({ prefs }: MusicWidgetProps) {
     <GlassCard prefs={prefs} className="p-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <img
-            src={track.art}
-            alt={track.title}
-            className="w-16 h-16 rounded-xl object-cover shadow-xl"
-          />
+          <div
+            role="img"
+            aria-label={`${track.title} album artwork`}
+            className="w-16 h-16 rounded-xl shadow-xl flex items-center justify-center"
+            style={{ background: track.cover }}
+          >
+            <Music className="w-6 h-6 text-white/75" />
+          </div>
           <div className="min-w-0">
             <h4 className="text-white font-semibold truncate">{track.title}</h4>
             <p className="text-xs text-white/60 truncate">{track.artist}</p>
@@ -95,7 +98,7 @@ export function MusicWidget({ prefs }: MusicWidgetProps) {
           <button onClick={nextTrack} className="p-2 text-white/70 hover:text-white transition-colors" aria-label="Next">
             <SkipForward className="w-6 h-6" />
           </button>
-          <button onClick={() => setRepeat(r => r + 1 % 3)} className={`p-2 rounded-lg transition-colors ${repeat === 1 ? 'text-emerald-400 bg-emerald-400/10' : repeat === 2 ? 'text-amber-400 bg-amber-400/10' : 'text-white/40 hover:text-white/60 hover:bg-white/10'}`} aria-label="Repeat">
+          <button onClick={() => setRepeat((value) => ((value + 1) % 3) as 0 | 1 | 2)} className={`p-2 rounded-lg transition-colors ${repeat === 1 ? 'text-emerald-400 bg-emerald-400/10' : repeat === 2 ? 'text-amber-400 bg-amber-400/10' : 'text-white/40 hover:text-white/60 hover:bg-white/10'}`} aria-label="Repeat">
             <Repeat className="w-5 h-5" />
             {repeat === 2 && <span className="absolute -top-1 -right-1 text-[8px]">1</span>}
           </button>

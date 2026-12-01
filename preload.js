@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   icon: (p) => ipcRenderer.invoke('icon', p),
   resize: (h, w, fitHeight) => ipcRenderer.send('resize', h, w, fitHeight),
   hide: () => ipcRenderer.send('hide'),
+  showSpotlight: () => ipcRenderer.send('show-spotlight'),
   onShown: (cb) => ipcRenderer.on('shown', cb),
   // details panel
   fileInfo: (p) => ipcRenderer.invoke('file-info', p),
@@ -26,6 +27,10 @@ contextBridge.exposeInMainWorld('api', {
   tourClosed: () => ipcRenderer.send('tour-closed'),
   onShowTour: (cb) => ipcRenderer.on('show-tour', () => cb()),
   openSettings: () => ipcRenderer.send('open-settings'),
+  openDashboard: () => ipcRenderer.send('open-dashboard'),
+  closeDashboard: () => ipcRenderer.send('close-dashboard'),
+  getDashboardLayout: () => ipcRenderer.invoke('dashboard:get-layout'),
+  saveDashboardLayout: (layout) => ipcRenderer.invoke('dashboard:set-layout', layout),
   onGoto: (cb) => ipcRenderer.on('goto', (_e, p) => cb(p)),
   checkUpdates: () => ipcRenderer.send('check-updates'),
   installUpdate: () => ipcRenderer.send('install-update'),
