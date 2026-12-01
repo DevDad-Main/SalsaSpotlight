@@ -9,7 +9,7 @@ const { autoUpdater } = require('electron-updater');
 const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
 const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
-const { writeSettingsAtomically } = require('./settings-storage');
+const { backupSettingsFile, writeSettingsAtomically } = require('./settings-storage');
 const { CURRENT_SETTINGS_SCHEMA, migrateSettings } = require('./settings-migrations');
 const { activateWindow } = require('./launcher-activation');
 const { getWindowsSettingsActions, getWindowsSettingsCommands, getWindowsSettingsUri } = require('./windows-settings');
@@ -166,7 +166,8 @@ let items = [];
 let openWidgets = new Set();       // widget types currently shown on desktop
 let settings = { schemaVersion: CURRENT_SETTINGS_SCHEMA, usage: {}, widgets: {} };
 let prefs = structuredClone(DEFAULTS);
-let settingsReadOnlyMessage = null;
+let settingsWarning = null;
+let settingsWriteBlocked = false;
 
 // ---------- settings ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -178,7 +179,8 @@ function merge(t, s) {
   return t;
 }
 function loadSettings() {
-  settingsReadOnlyMessage = null;
+  settingsWarning = null;
+  settingsWriteBlocked = false;
   try {
     const raw = migrateSettings(JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
     // Keep every top-level key (pinnedApps, widgetLayout, future ones) — only
@@ -195,9 +197,22 @@ function loadSettings() {
     }
   } catch (error) {
     if (error.code === 'SETTINGS_SCHEMA_UNSUPPORTED') {
-      settingsReadOnlyMessage = 'This settings file was created by a newer SalsaSpotlight version. Your file is untouched and changes will not be saved; update the app to use these settings.';
+      settingsWarning = 'This settings file was created by a newer SalsaSpotlight version. Your file is untouched and changes will not be saved; update the app to use these settings.';
+      settingsWriteBlocked = true;
       logError(error);
-    } else if (fs.existsSync(settingsFile())) logError(error);
+    } else if (fs.existsSync(settingsFile())) {
+      logError(error);
+      settings = { schemaVersion: CURRENT_SETTINGS_SCHEMA, usage: {}, widgets: {} };
+      prefs = structuredClone(DEFAULTS);
+      try {
+        const backupPath = backupSettingsFile(settingsFile());
+        settingsWarning = `Settings could not be read. An untouched backup was saved as "${path.basename(backupPath)}"; defaults are active.`;
+      } catch (backupError) {
+        logError(backupError);
+        settingsWarning = 'Settings could not be read and a backup could not be created. The original file is untouched and settings are read-only; see the error log.';
+        settingsWriteBlocked = true;
+      }
+    }
   }
   if (!isObj(prefs.widgetOpts)) prefs.widgetOpts = structuredClone(DEFAULTS.widgetOpts);
   for (const [widgetId, defaults] of Object.entries(DEFAULTS.widgetOpts)) {
@@ -223,7 +238,7 @@ let settingsWriteQueue = Promise.resolve();
 let flushingSettingsBeforeQuit = false;
 let settingsFlushedBeforeQuit = false;
 function queueSettingsWrite(snapshot) {
-  if (settingsReadOnlyMessage) return Promise.resolve();
+  if (settingsWriteBlocked) return Promise.resolve();
   pendingSettingsWrites++;
   settingsWriteQueue = settingsWriteQueue
     .then(() => writeSettingsAtomically(settingsFile(), snapshot))
@@ -237,7 +252,7 @@ function flushSettings() {
   return queueSettingsWrite(structuredClone({ ...settings, prefs }));
 }
 function saveSettings() {
-  if (settingsReadOnlyMessage) return;
+  if (settingsWriteBlocked) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -247,7 +262,7 @@ function saveSettings() {
 
 const state = () => ({
   update: { ...updateInfo, version: app.getVersion(), packaged: app.isPackaged },
-  settingsWarning: settingsReadOnlyMessage,
+  settingsWarning,
   sizes: Object.fromEntries(Object.keys(WIDGETS).map((t) => [t, settings.widgets[t]?.size || 'm'])),
   prefs,
   open: Object.fromEntries(Object.keys(WIDGETS).map((t) => [t, openWidgets.has(t)])),
@@ -1398,7 +1413,7 @@ ipcMain.handle('state', () => {
       update: { status: 'idle', version: app.getVersion(), packaged: app.isPackaged },
       sizes: {},
       prefs: structuredClone(DEFAULTS),
-      settingsWarning: settingsReadOnlyMessage,
+      settingsWarning,
       open: {},
       widgets: {},
       poller: false,

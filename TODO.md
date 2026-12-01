@@ -63,6 +63,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
 - ✅ Dashboard widget editing supports keyboard move/resize/removal, modal focus management, reduced motion and forced colors
 - ✅ Settings use a versioned migration path for legacy formats and preserve future-version files as read-only
+- ✅ Corrupt settings are backed up before defaults load; writes are blocked if backup fails
 - ✅ Prevent duplicate Spotlight windows by gating secondary-process startup and making activation focus an existing window
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
@@ -296,6 +297,7 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [ ] Test 1280×720, 1920×1080 and ultrawide layouts
 - [ ] Test multi-monitor DPI changes
 - [ ] Improve error reporting and app recovery
+- [x] Preserve a backup of unreadable settings before recovery
 - [x] Write settings through atomic replacement and flush pending changes on quit
 - [x] Add settings schema/version migration with a future-version read-only warning
 - [x] Document privacy behavior for every network call
