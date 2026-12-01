@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   search: (q) => ipcRenderer.invoke('search', q),
   run: (item, q, reveal) => ipcRenderer.invoke('run', { item, q, reveal }),
   icon: (p) => ipcRenderer.invoke('icon', p),
-  resize: (h, w) => ipcRenderer.send('resize', h, w),
+  resize: (h, w, fitHeight) => ipcRenderer.send('resize', h, w, fitHeight),
   hide: () => ipcRenderer.send('hide'),
   onShown: (cb) => ipcRenderer.on('shown', cb),
   // details panel

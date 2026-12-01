@@ -1,12 +1,12 @@
 {
   "name": "spotlight-win",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Spotlight-style launcher and floating desktop widgets for Windows 11",
   "main": "main.js",
   "author": "DevDad-Main",
   "scripts": {
     "start": "electron .",
-    "dev": "concurrently \"vite\" \"wait-on tcp:5173 && electron .\"",
+    "dev": "concurrently \"vite\" \"vite --config vite.launcher.config.js\" \"wait-on tcp:5173 tcp:5174 && set VITE_LAUNCHER_URL=http://127.0.0.1:5174&& electron .\"",
     "build": "vite build",
     "preview": "vite preview",
     "dist": "npm run build && electron-builder --win --publish never"

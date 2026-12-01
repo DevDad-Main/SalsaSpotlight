@@ -521,8 +521,10 @@ function createWindow() {
   });
   win.setMenu(null);
   win.setAlwaysOnTop(true, 'screen-saver'); // stays above fullscreen games
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  if (!app.isPackaged && process.env.VITE_LAUNCHER_URL) win.loadURL(process.env.VITE_LAUNCHER_URL);
+  else win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('blur', () => win.hide());
+  win.on('hide', () => { keysPanelAnchorY = null; });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
 
@@ -1210,19 +1212,25 @@ ipcMain.handle('run', async (_e, { item, q, reveal }) => {
   else if (item.kind === 'web') shell.openExternal((ENGINES[prefs.search.engine] || ENGINES.google) + encodeURIComponent(q));
 });
 
-let launcherHeight = 70;
-ipcMain.on('resize', (_e, h, w) => {
+let launcherHeight = 70, keysPanelAnchorY = null;
+ipcMain.on('resize', (_e, h, w, fitHeight) => {
   launcherHeight = Math.max(70 + PAD() * 2, Math.min(Number(h) || 70, 860));
   if (win && win.isVisible()) {
     const width = Math.min(Math.max(winWidth(), Math.round(Number(w) || 0)), 1400);
     const cur = win.getBounds();
     win.setContentSize(width, launcherHeight);
-    // Keep the spotlight bar exactly where it is — the details panel just
-    // extends to the right. Only nudge x if the panel would leave the screen.
     const d = screen.getDisplayMatching(cur).workArea;
     let x = cur.x;
+    let y = cur.y;
     if (x + width > d.x + d.width) x = Math.max(d.x, d.x + d.width - width);
-    win.setPosition(x, cur.y);
+    if (fitHeight) {
+      if (keysPanelAnchorY === null) keysPanelAnchorY = cur.y;
+      y = Math.max(d.y, Math.min(y, d.y + d.height - launcherHeight));
+    } else if (keysPanelAnchorY !== null) {
+      y = Math.max(d.y, Math.min(keysPanelAnchorY, d.y + d.height - launcherHeight));
+      keysPanelAnchorY = null;
+    }
+    win.setPosition(x, y);
   }
 });
 ipcMain.on('hide', () => win.hide());
