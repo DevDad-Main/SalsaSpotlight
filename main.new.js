@@ -10,6 +10,7 @@ const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
 const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
 const { writeSettingsAtomically } = require('./settings-storage');
+const { CURRENT_SETTINGS_SCHEMA, migrateSettings } = require('./settings-migrations');
 const { activateWindow } = require('./launcher-activation');
 const { getWindowsSettingsActions, getWindowsSettingsCommands, getWindowsSettingsUri } = require('./windows-settings');
 const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
@@ -163,8 +164,9 @@ let win, tray, settingsWin, desktopWin, dashboardWin, quitting = false;
 let pendingTour = false, tourOpen = false, pendingSpotlightActivation = false;
 let items = [];
 let openWidgets = new Set();       // widget types currently shown on desktop
-let settings = { usage: {}, widgets: {} };
+let settings = { schemaVersion: CURRENT_SETTINGS_SCHEMA, usage: {}, widgets: {} };
 let prefs = structuredClone(DEFAULTS);
+let settingsReadOnlyMessage = null;
 
 // ---------- settings ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -176,9 +178,9 @@ function merge(t, s) {
   return t;
 }
 function loadSettings() {
+  settingsReadOnlyMessage = null;
   try {
-    const raw = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
-    if (!isObj(raw)) throw new TypeError('Settings root must be an object');
+    const raw = migrateSettings(JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
     // Keep every top-level key (pinnedApps, widgetLayout, future ones) — only
     // defaults-fill the collections and take prefs separately below.
     settings = {
@@ -189,16 +191,13 @@ function loadSettings() {
     };
     delete settings.prefs;
     if (raw.prefs !== undefined) {
-      if (!isObj(raw.prefs)) throw new TypeError('Settings prefs must be an object');
       merge(prefs, raw.prefs);
     }
-    if (raw.prefs?.v !== 2) prefs.widgetMode = 'desktop';
-    // migrate old spotlightStyle pref to spotlightEffect
-    if (!raw.prefs?.spotlightEffect && raw.prefs?.spotlightStyle === 'acrylic') prefs.spotlightEffect = 'acrylic';
-    // pre-1.8 clock used the analog toggle; carry it over to the style select
-    if (raw.prefs?.clock?.analog && !raw.prefs?.clock?.style) prefs.widgetOpts.clock.style = 'analog';
   } catch (error) {
-    if (fs.existsSync(settingsFile())) logError(error);
+    if (error.code === 'SETTINGS_SCHEMA_UNSUPPORTED') {
+      settingsReadOnlyMessage = 'This settings file was created by a newer SalsaSpotlight version. Your file is untouched and changes will not be saved; update the app to use these settings.';
+      logError(error);
+    } else if (fs.existsSync(settingsFile())) logError(error);
   }
   if (!isObj(prefs.widgetOpts)) prefs.widgetOpts = structuredClone(DEFAULTS.widgetOpts);
   for (const [widgetId, defaults] of Object.entries(DEFAULTS.widgetOpts)) {
@@ -224,6 +223,7 @@ let settingsWriteQueue = Promise.resolve();
 let flushingSettingsBeforeQuit = false;
 let settingsFlushedBeforeQuit = false;
 function queueSettingsWrite(snapshot) {
+  if (settingsReadOnlyMessage) return Promise.resolve();
   pendingSettingsWrites++;
   settingsWriteQueue = settingsWriteQueue
     .then(() => writeSettingsAtomically(settingsFile(), snapshot))
@@ -237,6 +237,7 @@ function flushSettings() {
   return queueSettingsWrite(structuredClone({ ...settings, prefs }));
 }
 function saveSettings() {
+  if (settingsReadOnlyMessage) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -246,6 +247,7 @@ function saveSettings() {
 
 const state = () => ({
   update: { ...updateInfo, version: app.getVersion(), packaged: app.isPackaged },
+  settingsWarning: settingsReadOnlyMessage,
   sizes: Object.fromEntries(Object.keys(WIDGETS).map((t) => [t, settings.widgets[t]?.size || 'm'])),
   prefs,
   open: Object.fromEntries(Object.keys(WIDGETS).map((t) => [t, openWidgets.has(t)])),
@@ -1396,6 +1398,7 @@ ipcMain.handle('state', () => {
       update: { status: 'idle', version: app.getVersion(), packaged: app.isPackaged },
       sizes: {},
       prefs: structuredClone(DEFAULTS),
+      settingsWarning: settingsReadOnlyMessage,
       open: {},
       widgets: {},
       poller: false,

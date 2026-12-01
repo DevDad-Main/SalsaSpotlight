@@ -957,6 +957,13 @@ function showPage() {
     main.append(h1);
     PAGES[page].groups.forEach((g, i) => main.append(group(g.title, g.items, i * 60)));
   }
+  if (state.settingsWarning) {
+    const warning = document.createElement('div');
+    warning.setAttribute('role', 'alert');
+    warning.style.cssText = 'margin-bottom:16px;padding:12px 14px;border:1px solid rgba(255,159,10,.45);border-radius:12px;background:rgba(255,159,10,.12);color:var(--text);font-size:13px';
+    warning.textContent = state.settingsWarning;
+    main.prepend(warning);
+  }
   refresh();
 }
 
