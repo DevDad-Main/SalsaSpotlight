@@ -293,8 +293,8 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 ## File Reference
 
 ```text
-main.js                    # Current working Electron process and legacy widget implementation
-main.new.js                # React migration draft; not yet complete
+main.js                    # Legacy Electron process retained as a fallback/reference
+main.new.js                # Active Electron process with React dashboard integration
 preload.js                 # Electron renderer bridge
 grid.js                    # Legacy widget layout implementation
 renderer/
@@ -319,13 +319,13 @@ package-lock.json
 
 ## Recommended Implementation Order
 
-1. **Stabilize main migration**
-2. **Migrate and persist dashboard layout**
-3. **Redesign the Spotlight shell and result hierarchy**
-4. **Modernize details, settings and widget management**
-5. **Complete remaining widgets and Windows parity**
-6. **Add accessibility, multi-monitor and visual regression checks**
-7. **Package and test an installer**
+1. **Run isolated Electron smoke checks and verify migration parity**
+2. **Finish dashboard widget management and settings persistence**
+3. **Modernize Spotlight details, settings and visual modes**
+4. **Complete Windows search parity and remaining widgets**
+5. **Add accessibility, multi-monitor and visual regression checks**
+6. **Retire legacy main/widget code after parity is verified**
+7. **Build and test an installer for each release**
 
 ## Commands
 
