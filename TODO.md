@@ -59,7 +59,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Spotlight details show file metadata and folder contents, with clipboard previews masking likely secrets
 - ✅ Settings has focused navigation, a live Spotlight preview, appearance presets and validated built-in command aliases
 - ✅ Search can open common Windows Settings pages directly, including display, sound, network, accessibility and update settings
-- ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
+- ✅ Privacy settings explain local storage, weather, web search, updates and optional legacy widget network traffic; automatic location uses HTTPS
 - ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
 - ✅ Dashboard widget editing supports keyboard move/resize/removal, modal focus management, reduced motion and forced colors
 - ✅ Prevent duplicate Spotlight windows by gating secondary-process startup and making activation focus an existing window
@@ -297,7 +297,7 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [ ] Improve error reporting and app recovery
 - [x] Write settings through atomic replacement and flush pending changes on quit
 - [ ] Add settings schema/version migration
-- [ ] Document privacy behavior for every network call
+- [x] Document privacy behavior for every network call
 
 ### 15. Developer experience
 

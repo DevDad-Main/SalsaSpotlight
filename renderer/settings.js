@@ -58,9 +58,16 @@ const PAGES = {
     { title: 'Search and navigation', items: [{ type: 'keys' }] },
   ] },
   privacy: { title: 'Privacy', icon: 'shield', groups: [
-    { title: 'Local data', items: [
+    { title: 'On-device data', items: [
       { key: 'clipboard', label: 'Clipboard history', desc: 'Remembers copied text in memory only. Type "clip" in Spotlight. Cleared on quit.', type: 'toggle' },
-      { type: 'note', label: 'Storage and network use', desc: 'Search history, aliases and widget settings stay in your Windows profile; clipboard history is memory-only. Weather, web search and update checks contact their providers.', badge: 'Local + network' },
+      { type: 'note', label: 'Stored on this PC', desc: 'Search history, aliases and widget settings stay in your Windows profile. Legacy widget notes and speed-test history use local browser storage. Clipboard history is memory-only and clears when the app exits.', badge: 'Local' },
+    ] },
+    { title: 'Network providers', items: [
+      { type: 'note', label: 'Weather and approximate location', desc: 'Auto location sends your IP to freeipapi.com over HTTPS for an approximate location. Open-Meteo receives the resulting coordinates for forecasts and city names for geocoding. If location lookup fails, the current fallback city is London. Weather results are cached for 15 minutes.', badge: 'freeipapi.com · Open-Meteo' },
+      { type: 'note', label: 'Web search', desc: 'Only when you choose a web result, your search phrase opens with the selected provider in your browser: Google, Bing, DuckDuckGo or Brave.', badge: 'Your selected engine' },
+      { type: 'note', label: 'App updates', desc: 'The updater checks GitHub Releases for update metadata and automatically downloads available updates. GitHub receives the network request and can see your IP and request metadata.', badge: 'GitHub Releases' },
+      { type: 'note', label: 'Markets widget', desc: 'The legacy Markets widget requests prices for its built-in symbols from Yahoo Finance about once a minute while the widget is open.', badge: 'Yahoo Finance' },
+      { type: 'note', label: 'Speed test widget', desc: 'A test runs only when you click Run Test. Each run downloads up to 25 MB from Cloudflare; the measured result is stored locally in widget history.', badge: 'Cloudflare' },
     ] },
   ] },
   appearance: { title: 'Appearance', icon: 'palette', groups: [

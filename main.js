@@ -1085,19 +1085,11 @@ async function getWeather(city, units) {
     let loc = null;
     if (isAuto) {
       try {
-        const geo = await (await net.fetch('http://ip-api.com/json/')).json();
-        if (geo && geo.lat && geo.lon) {
-          loc = { name: geo.city || 'Local Area', country_code: geo.countryCode || '', latitude: geo.lat, longitude: geo.lon };
+        const geo = await (await net.fetch('https://freeipapi.com/api/json')).json();
+        if (geo && geo.latitude && geo.longitude) {
+          loc = { name: geo.cityName || 'Local Area', country_code: geo.countryCode || '', latitude: geo.latitude, longitude: geo.longitude };
         }
-      } catch { /* try fallback */ }
-      if (!loc) {
-        try {
-          const geo = await (await net.fetch('https://freeipapi.com/api/json')).json();
-          if (geo && geo.latitude && geo.longitude) {
-            loc = { name: geo.cityName || 'Local Area', country_code: geo.countryCode || '', latitude: geo.latitude, longitude: geo.longitude };
-          }
-        } catch { /* fallback to search */ }
-      }
+      } catch { /* fall back to city search */ }
     }
     if (!loc) {
       const searchTarget = isAuto ? 'London' : normCity;
