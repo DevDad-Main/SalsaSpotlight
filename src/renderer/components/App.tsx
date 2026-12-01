@@ -16,6 +16,7 @@ import { PhotosWidget } from './widgets/PhotosWidget';
 import { TasksWidget } from './widgets/TasksWidget';
 import { MusicWidget } from './widgets/MusicWidget';
 import { ClockWidget } from './widgets/ClockWidget';
+import { WidgetManager } from './WidgetManager';
 import { CN } from '../utils/cn';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
@@ -34,16 +35,7 @@ const WIDGET_TYPES = [
   { id: 'tasks', title: 'Reminders', category: 'tasks', defaultSize: 'medium', icon: CheckSquare },
   { id: 'music', title: 'Now Playing', category: 'music', defaultSize: 'small', icon: Music },
   { id: 'clock', title: 'Clock', category: 'clock', defaultSize: 'small', icon: Clock },
-];
-
-const INITIAL_LAYOUT = [
-  { i: 'weather', x: 0, y: 0, w: 2, h: 2 },
-  { i: 'calendar', x: 2, y: 0, w: 4, h: 2 },
-  { i: 'system', x: 6, y: 0, w: 2, h: 2 },
-  { i: 'photos', x: 8, y: 0, w: 4, h: 4 },
-  { i: 'tasks', x: 0, y: 2, w: 4, h: 2 },
-  { i: 'music', x: 4, y: 2, w: 2, h: 2 },
-];
+] as const;
 
 const BREAKPOINTS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
 const COLS = { lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 };
@@ -65,6 +57,27 @@ interface WidgetItem {
 
 type ResponsiveLayouts = Record<Breakpoint, WidgetItem[]>;
 
+function createDefaultLayout(columns: number): WidgetItem[] {
+  const layout: WidgetItem[] = [];
+  let x = 0;
+  let y = 0;
+  let rowHeight = 0;
+
+  for (const widget of WIDGET_TYPES) {
+    const size = WIDGET_SIZES[widget.defaultSize];
+    const w = Math.min(size.w, columns);
+    if (x + w > columns) {
+      y += rowHeight;
+      x = 0;
+      rowHeight = 0;
+    }
+    layout.push({ i: widget.id, x, y, w, h: size.h });
+    x += w;
+    rowHeight = Math.max(rowHeight, size.h);
+  }
+  return layout;
+}
+
 function isWidgetItem(value: unknown): value is WidgetItem {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const item = value as Record<string, unknown>;
@@ -80,7 +93,7 @@ function normalizeLayouts(value: unknown): ResponsiveLayouts {
     const stored = saved[breakpoint];
     result[breakpoint] = Array.isArray(stored) && stored.every(isWidgetItem)
       ? stored.map((item) => ({ ...item }))
-      : INITIAL_LAYOUT.map((item) => ({ ...item }));
+      : createDefaultLayout(COLS[breakpoint]);
   }
   return result;
 }
@@ -95,6 +108,7 @@ export default function App({ prefs }: AppProps) {
   const [layout, setLayout] = useState<WidgetItem[]>(() => normalizeLayouts(prefs.dashboardLayout).lg);
   const [isEditMode, setIsEditMode] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; widgetId: string } | null>(null);
+  const [widgetManagerOpen, setWidgetManagerOpen] = useState(false);
   const [time, setTime] = useState(new Date());
   const [mounted, setMounted] = useState(false);
   const layoutSignature = JSON.stringify(prefs.dashboardLayout ?? null);
@@ -157,19 +171,46 @@ export default function App({ prefs }: AppProps) {
 
   const addWidget = useCallback((size: keyof typeof WIDGET_SIZES = 'small', widgetTypeId?: string) => {
     const widgetType = WIDGET_TYPES.find((type) => type.id === widgetTypeId)
-      || WIDGET_TYPES[Math.floor(Math.random() * WIDGET_TYPES.length)];
+      || WIDGET_TYPES[0];
     const newId = `${widgetType.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const sizeConfig = WIDGET_SIZES[size];
-    updateLayouts((items, bp) => [{
-      i: newId,
-      x: 0,
-      y: 0,
-      w: Math.min(sizeConfig.w, COLS[bp]),
-      h: sizeConfig.h,
-      minW: 1,
-      minH: 1,
-    }, ...items]);
+    updateLayouts((items, bp) => {
+      const y = items.reduce((bottom, item) => Math.max(bottom, item.y + item.h), 0);
+      return [...items, {
+        i: newId,
+        x: 0,
+        y,
+        w: Math.min(sizeConfig.w, COLS[bp]),
+        h: sizeConfig.h,
+        minW: 1,
+        minH: 1,
+      }];
+    });
   }, [updateLayouts]);
+
+  const addWidgetType = useCallback((widgetTypeId: string) => {
+    const type = WIDGET_TYPES.find((widget) => widget.id === widgetTypeId);
+    if (type) addWidget(type.defaultSize, type.id);
+  }, [addWidget]);
+
+  const resetDashboardLayout = useCallback(() => {
+    const next = Object.fromEntries(
+      BREAKPOINT_KEYS.map((bp) => [bp, createDefaultLayout(COLS[bp])])
+    ) as ResponsiveLayouts;
+    saveLayouts(next);
+    setIsEditMode(false);
+    setWidgetManagerOpen(false);
+  }, [saveLayouts]);
+
+  const saveWidgetOptions = useCallback(async (widgetId: string, options: Record<string, unknown>) => {
+    if (!window.api) throw new Error('Desktop settings bridge is unavailable.');
+    await window.api.saveDashboardWidgetOptions(widgetId, options);
+  }, []);
+
+  const choosePhotoFolder = useCallback(async () => {
+    if (!window.api) throw new Error('Desktop dialog bridge is unavailable.');
+    return window.api.choosePhotoFolder();
+  }, []);
 
   const renderWidget = useCallback((widgetId: string) => {
     const layoutItem = layout.find(l => l.i === widgetId);
@@ -210,6 +251,12 @@ export default function App({ prefs }: AppProps) {
           <span className="text-white/50">Dashboard</span>
         </div>
         <div className="flex items-center space-x-3 text-xs">
+          <button
+            onClick={() => setWidgetManagerOpen(true)}
+            className="no-drag flex items-center gap-1.5 rounded px-2 py-1 text-white/75 transition hover:bg-white/15 hover:text-white"
+          >
+            <Settings className="h-3.5 w-3.5" /> Manage widgets
+          </button>
           <button 
             onClick={() => setIsEditMode(!isEditMode)} 
             className={CN('no-drag px-2 py-1 rounded transition', {
@@ -310,7 +357,7 @@ export default function App({ prefs }: AppProps) {
             <div className="text-center text-white/50 p-8">
               <Plus className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-medium">No widgets yet</p>
-              <p className="text-sm mt-1">Click + in the dock to add your first widget</p>
+              <p className="text-sm mt-1">Open Manage widgets to add your first widget.</p>
             </div>
           </div>
         )}
@@ -338,7 +385,7 @@ export default function App({ prefs }: AppProps) {
           ))}
           <div className="my-1 border-t border-white/10" />
           <button 
-            onClick={() => addWidget('small')}
+            onClick={() => { setWidgetManagerOpen(true); closeContextMenu(); }}
             className="w-full text-left px-3 py-2 hover:bg-blue-600 flex items-center gap-2 transition-colors"
           >
             <Plus className="w-4 h-4" /> Add New Widget
@@ -368,25 +415,12 @@ export default function App({ prefs }: AppProps) {
         </button>
         <div className="h-8 w-[1px] bg-white/20 mx-1" />
         <button 
-          onClick={() => addWidget('small')}
+          onClick={() => setWidgetManagerOpen(true)}
           className="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors hover:scale-110 transform"
-          title="Add Small Widget"
+          title="Manage widgets"
+          aria-label="Manage widgets"
         >
           <Plus className="w-6 h-6" />
-        </button>
-        <button 
-          onClick={() => addWidget('medium')}
-          className="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors hover:scale-110 transform"
-          title="Add Medium Widget"
-        >
-          <Layers className="w-6 h-6" />
-        </button>
-        <button 
-          onClick={() => addWidget('large')}
-          className="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors hover:scale-110 transform"
-          title="Add Large Widget"
-        >
-          <Maximize2 className="w-6 h-6" />
         </button>
         <button 
           onClick={() => setIsEditMode(!isEditMode)}
@@ -399,6 +433,20 @@ export default function App({ prefs }: AppProps) {
           {isEditMode ? <CheckSquare className="w-6 h-6" /> : <Edit3 className="w-6 h-6" />}
         </button>
       </div>
+
+      {widgetManagerOpen && (
+        <WidgetManager
+          widgets={WIDGET_TYPES}
+          layouts={layouts}
+          prefs={prefs}
+          onAdd={addWidgetType}
+          onRemove={removeWidget}
+          onSaveOptions={saveWidgetOptions}
+          onChoosePhotoFolder={choosePhotoFolder}
+          onReset={resetDashboardLayout}
+          onClose={() => setWidgetManagerOpen(false)}
+        />
+      )}
 
       {/* Global Styles */}
       <style>{`

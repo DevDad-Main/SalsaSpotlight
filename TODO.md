@@ -52,6 +52,10 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Remote `main` is fully pulled; local work is rebased on top
 - ✅ `main.new.js` now starts from the complete working `main.js` implementation, preserving its launcher, search, widget, tray, hotkey, settings and updater behavior
 - ✅ React dashboard added with Windows branding, responsive layout persistence and dashboard IPC
+- ✅ Dashboard widget manager supports adding/removing widgets, per-widget configuration and confirmed layout reset
+- ✅ Dashboard options and reminders persist through validated main-process settings IPC
+- ✅ Photos use a user-selected local folder; music controls use the active Windows media session
+- ✅ Weather, clock, calendar and system monitor options are configurable; fabricated calendar events were removed
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
 - ✅ Runtime dependency audit is clean; remaining findings are moderate advisories in the build toolchain
@@ -87,8 +91,8 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - [x] Restore saved responsive layouts when the dashboard opens
 - [x] Add dashboard get/set-layout IPC and persist through settings
 - [x] Persist per-breakpoint layout without overwriting the legacy desktop widget layout
-- [ ] Persist widget options and selected sizes
-- [ ] Add reset-layout confirmation
+- [x] Persist widget options and selected sizes
+- [x] Add reset-layout confirmation
 - [ ] Add layout migration for users upgrading from legacy widget windows
 
 ## 🟡 High - Premium Spotlight Experience
@@ -197,17 +201,19 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 
 ### 10. Complete widget persistence and management
 
-- [ ] Toggle widgets on/off from Settings
-- [ ] Configure weather location and units
-- [ ] Configure clock format and city list
-- [ ] Configure calendar start day and holidays
-- [ ] Configure system monitor graphs and refresh interval
-- [ ] Configure photo source for memory highlights
-- [ ] Configure music widget provider/data source
-- [ ] Configure task/reminder data source
-- [ ] Sync widget settings with main-process state
+- [x] Add and remove widgets from the dashboard manager
+- [x] Configure weather location and units
+- [x] Configure clock format and time zone
+- [ ] Configure world-clock city list
+- [x] Configure calendar start day
+- [ ] Configure calendar holidays
+- [x] Configure system monitor graphs, battery visibility and refresh interval
+- [x] Configure photo source for memory highlights using a local folder
+- [x] Configure music widget to use the active Windows media session
+- [x] Configure task/reminder data source using local app settings
+- [x] Sync widget settings with main-process state
 - [ ] Add widget export/import for layouts and options
-- [ ] Add layout reset without deleting unrelated preferences
+- [x] Add confirmed layout reset without deleting unrelated preferences
 - [ ] Add collision, snap, scale and compact-mode options
 
 ### 11. Additional widgets

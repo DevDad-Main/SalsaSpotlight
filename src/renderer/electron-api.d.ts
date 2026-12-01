@@ -31,6 +31,34 @@ interface SystemStats {
   uptime: number;
 }
 
+interface BatteryStatus {
+  percent: number;
+  charging: boolean;
+}
+
+interface DashboardPhoto {
+  name: string;
+  url: string;
+}
+
+interface DashboardTask {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+interface MediaInfo {
+  app: string;
+  status: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  canPlay?: boolean;
+  canPause?: boolean;
+  canNext?: boolean;
+  canPrev?: boolean;
+}
+
 interface GpuStats {
   util?: number;
   name?: string;
@@ -43,13 +71,22 @@ interface GpuStats {
 interface SpotlightRendererApi {
   getState(): Promise<RendererState>;
   onState(callback: (state: RendererState) => void): void;
+  setSetting(key: string, value: unknown): void;
   saveDashboardLayout(layout: unknown): Promise<unknown>;
+  choosePhotoFolder(): Promise<string | null>;
+  getDashboardPhotos(): Promise<DashboardPhoto[]>;
+  saveDashboardTasks(tasks: DashboardTask[]): Promise<DashboardTask[]>;
+  saveDashboardWidgetOptions(widgetId: string, options: Record<string, unknown>): Promise<Record<string, unknown>>;
   closeDashboard(): void;
   showSpotlight(): void;
   weather(city: string, units: 'c' | 'f'): Promise<WeatherResult | null>;
   stats(): Promise<SystemStats>;
+  battery(): Promise<BatteryStatus | null>;
   gpuStats(): Promise<GpuStats | null>;
   specs(): Promise<Record<string, unknown> | null>;
+  mediaInfo(): Promise<MediaInfo | null>;
+  mediaControl(action: 'play' | 'pause' | 'toggle' | 'next' | 'prev'): void;
+  dashboardMediaControl(action: 'play' | 'pause' | 'toggle' | 'next' | 'prev'): Promise<boolean>;
 }
 
 interface Window {

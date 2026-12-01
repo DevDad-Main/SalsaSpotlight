@@ -3,7 +3,7 @@ import { Clock, Sun, Moon } from 'lucide-react';
 import { GlassCard } from '../GlassCard';
 
 interface ClockWidgetProps {
-  options?: { h24?: boolean; seconds?: boolean; analog?: boolean };
+  options?: { h24?: boolean; seconds?: boolean; analog?: boolean; timeZone?: string };
   prefs: any;
 }
 
@@ -15,9 +15,28 @@ export function ClockWidget({ options = {}, prefs }: ClockWidgetProps) {
     return () => clearInterval(timer);
   }, [options.seconds]);
 
-  const H = time.getHours();
-  const M = time.getMinutes();
-  const S = time.getSeconds();
+  const timeZone = options.timeZone && options.timeZone !== 'local' ? options.timeZone : undefined;
+  const parts = (() => {
+    const format = (zone?: string) => new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(time);
+    try {
+      return Object.fromEntries(format(timeZone).map((part) => [part.type, part.value]));
+    } catch {
+      return Object.fromEntries(format().map((part) => [part.type, part.value]));
+    }
+  })();
+  const H = Number(parts.hour);
+  const M = Number(parts.minute);
+  const S = Number(parts.second);
   const isPM = H >= 12;
   const h12 = H % 12 || 12;
 
@@ -57,8 +76,8 @@ export function ClockWidget({ options = {}, prefs }: ClockWidgetProps) {
           </svg>
         </div>
         <div className="text-center">
-          <p className="text-2xl font-light text-white tracking-tight">{time.toLocaleDateString([], { weekday: 'long' })}</p>
-          <p className="text-sm text-white/60">{time.toLocaleDateString([], { month: 'long', day: 'numeric' })}</p>
+          <p className="text-2xl font-light text-white tracking-tight">{parts.weekday}</p>
+          <p className="text-sm text-white/60">{parts.month} {parts.day}</p>
         </div>
       </GlassCard>
     );
@@ -68,7 +87,7 @@ export function ClockWidget({ options = {}, prefs }: ClockWidgetProps) {
     <GlassCard prefs={prefs} className="p-4 h-full flex flex-col items-center justify-center text-center">
       <div className="mb-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-white/50">
-          {time.toLocaleDateString([], { weekday: 'long' })}
+          {parts.weekday}
         </span>
       </div>
       <div className="relative">
@@ -87,7 +106,7 @@ export function ClockWidget({ options = {}, prefs }: ClockWidgetProps) {
         )}
       </div>
       <div className="mt-2 text-sm text-white/60">
-        {time.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}
+        {parts.month} {parts.day}, {parts.year}
       </div>
       {options.seconds && (
         <div className="w-full h-1 bg-white/10 rounded-full mt-4 overflow-hidden">

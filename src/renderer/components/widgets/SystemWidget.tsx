@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Cpu, HardDrive, Database, Battery, Wifi, Thermometer } from 'lucide-react';
+import { Cpu, Database, Battery, Thermometer } from 'lucide-react';
 import { GlassCard } from '../GlassCard';
 
 interface SystemWidgetProps {
-  options?: { graph?: boolean; battery?: boolean; info?: boolean; gpu?: boolean };
+  options?: { graph?: boolean; battery?: boolean; info?: boolean; gpu?: boolean; refreshMs?: number };
   prefs: any;
 }
 
 export function SystemWidget({ options = {}, prefs }: SystemWidgetProps) {
   const [stats, setStats] = useState({ cpu: 0, mem: 0, memUsed: 0, memTotal: 0, uptime: 0 });
+  const [battery, setBattery] = useState<{ percent: number; charging: boolean } | null>(null);
   const [gpuStats, setGpuStats] = useState<any>(null);
   const [specs, setSpecs] = useState<any>(null);
   const [cpuHistory, setCpuHistory] = useState<number[]>(Array(40).fill(0));
@@ -30,12 +31,37 @@ export function SystemWidget({ options = {}, prefs }: SystemWidgetProps) {
           if (g) setGpuStats(g);
           if (sp) setSpecs(sp);
         }
-      } catch (e) { /* ignore */ }
+      } catch (error) {
+        console.error('System statistics could not be loaded:', error);
+      }
     };
     fetchStats();
-    const interval = setInterval(fetchStats, 1500);
+    const refreshMs = Math.max(1500, Math.min(60000, options.refreshMs || 2500));
+    const interval = setInterval(fetchStats, refreshMs);
     return () => { mounted = false; clearInterval(interval); };
-  }, [options.gpu, options.info]);
+  }, [options.gpu, options.info, options.refreshMs]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchBattery = async () => {
+      try {
+        const status = await window.api?.battery();
+        if (mounted) setBattery(status || null);
+      } catch (error) {
+        if (mounted) {
+          console.error('Battery status could not be loaded:', error);
+          setBattery(null);
+        }
+      }
+    };
+    if (options.battery) {
+      void fetchBattery();
+      const interval = setInterval(() => void fetchBattery(), 30000);
+      return () => { mounted = false; clearInterval(interval); };
+    }
+    setBattery(null);
+    return () => { mounted = false; };
+  }, [options.battery]);
 
   const formatUptime = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -71,17 +97,19 @@ export function SystemWidget({ options = {}, prefs }: SystemWidgetProps) {
             <span className="font-mono font-semibold text-white">{Math.round(stats.cpu)}%</span>
           </div>
           <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden relative">
-            <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 40" preserveAspectRatio="none">
-              <path d={`M0,40L${sparkPath}L200,40Z`} fill="url(#cpuGrad)" opacity="0.3" />
-              <path d={`M${sparkPath}`} stroke="url(#cpuGrad)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              <defs>
-                <linearGradient id="cpuGrad" x1="0%" y1="100%" x2="0%" y2="0%">
-                  <stop offset="0%" stopColor="#22c55e" />
-                  <stop offset="50%" stopColor="#3b82f6" />
-                  <stop offset="100%" stopColor="#f59e0b" />
-                </linearGradient>
-              </defs>
-            </svg>
+            {options.graph !== false && (
+              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 40" preserveAspectRatio="none">
+                <path d={`M0,40L${sparkPath}L200,40Z`} fill="url(#cpuGrad)" opacity="0.3" />
+                <path d={`M${sparkPath}`} stroke="url(#cpuGrad)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <defs>
+                  <linearGradient id="cpuGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stopColor="#22c55e" />
+                    <stop offset="50%" stopColor="#3b82f6" />
+                    <stop offset="100%" stopColor="#f59e0b" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            )}
             <div className="absolute inset-0 h-full bg-gradient-to-r from-emerald-500 via-blue-500 to-amber-500 rounded-full" style={{ width: `${Math.min(100, stats.cpu)}%` }} />
           </div>
         </div>
@@ -121,6 +149,12 @@ export function SystemWidget({ options = {}, prefs }: SystemWidgetProps) {
             <div className="flex justify-between"><span className="text-white/50">Processor</span><span className="text-white font-mono truncate max-w-[60%]">{specs.cpu} ({specs.cores})</span></div>
             <div className="flex justify-between"><span className="text-white/50">Memory</span><span className="text-white font-mono">{specs.ramLabel ? specs.ramLabel + ' allocated' : (stats.memTotal.toFixed(1) + ' GB installed')}</span></div>
             <div className="flex justify-between"><span className="text-white/50">Uptime</span><span className="text-white font-mono">{formatUptime(stats.uptime)}</span></div>
+          </div>
+        )}
+        {options.battery && battery && (
+          <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] text-white/60">
+            <span className="flex items-center gap-1"><Battery className="h-3.5 w-3.5" /> Battery</span>
+            <span className="font-mono text-white">{battery.percent}%{battery.charging ? ' · Charging' : ''}</span>
           </div>
         )}
       </div>

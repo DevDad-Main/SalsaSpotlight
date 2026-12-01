@@ -1,12 +1,14 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, shell, screen, Tray, Menu, nativeImage, clipboard, nativeTheme, net, Notification } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, shell, screen, Tray, Menu, nativeImage, clipboard, nativeTheme, net, Notification, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { pathToFileURL } = require('url');
 const { Worker } = require('worker_threads');
 const { spawn, execFile } = require('child_process');
 const { autoUpdater } = require('electron-updater');
 const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
+const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
 
 const STARTUP_STABLE_RUN_MS = 10 * 60 * 1000;
 let startupStableTimer;
@@ -111,12 +113,14 @@ const DEFAULTS = {
   widgetGridCols: 0,
   widgetGap: 12,
   widgetOpts: {
-    clock: { h24: false, seconds: true, analog: false, style: 'digital' },
+    clock: { h24: false, seconds: true, analog: false, style: 'digital', timeZone: 'local' },
     worldclock: { zones: 'America/New_York,Europe/London,Asia/Tokyo' },
     weather: { city: 'auto', units: 'c', hours: true },
-    system: { graph: true, battery: true, info: true, gpu: true },
+    system: { graph: true, battery: true, info: true, gpu: true, refreshMs: 2500 },
     specs: { host: true, user: true, os: true, cpu: true, gpu: true, ram: true, screen: true, ip: true, uptime: true, rig: true },
     calendar: { mondayFirst: true },
+    photos: { folder: '' },
+    tasks: { items: [], maxItems: 8 },
     countdown: { title: 'New Year', date: '2027-01-01', recur: 'none' },
     progress: { showYear: true, showDay: true, greeting: true },
     timer: { defaultMins: 25, sound: true },
@@ -174,6 +178,16 @@ function loadSettings() {
     if (raw.prefs?.clock?.analog && !raw.prefs?.clock?.style) prefs.widgetOpts.clock.style = 'analog';
   } catch (error) {
     if (fs.existsSync(settingsFile())) logError(error);
+  }
+  if (!isObj(prefs.widgetOpts)) prefs.widgetOpts = structuredClone(DEFAULTS.widgetOpts);
+  for (const [widgetId, defaults] of Object.entries(DEFAULTS.widgetOpts)) {
+    if (!isObj(prefs.widgetOpts[widgetId])) prefs.widgetOpts[widgetId] = structuredClone(defaults);
+  }
+  try {
+    prefs.widgetOpts.tasks.items = validateDashboardTasks(prefs.widgetOpts.tasks.items);
+  } catch (error) {
+    logError(error);
+    prefs.widgetOpts.tasks.items = [];
   }
   prefs.launchAtLogin = app.getLoginItemSettings().openAtLogin;
 }
@@ -1120,9 +1134,10 @@ async function getMediaInfo() {
   return mediaCache.d;
 }
 async function mediaControl(action) {
-  if (!['play', 'pause', 'toggle', 'next', 'prev'].includes(action)) return;
+  if (!['play', 'pause', 'toggle', 'next', 'prev'].includes(action)) return false;
   await runText('powershell', ['-NoProfile', '-NonInteractive', '-Command', SMTC_CTRL(action)], 5000);
   mediaCache = { t: 0, d: null };
+  return true;
 }
 
 let lastCpu = null;
@@ -1328,6 +1343,44 @@ ipcMain.handle('dashboard:set-layout', (_event, layout) => {
   broadcastState();
   return validatedLayout;
 });
+ipcMain.handle('dashboard:choose-photo-folder', async () => {
+  const result = await dialog.showOpenDialog({
+    title: 'Choose a photo folder',
+    properties: ['openDirectory'],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  prefs.widgetOpts.photos.folder = result.filePaths[0];
+  saveSettings();
+  broadcastState();
+  return result.filePaths[0];
+});
+ipcMain.handle('dashboard:get-photos', async () => {
+  const folder = prefs.widgetOpts.photos.folder;
+  if (!folder) return [];
+  const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && isSupportedPhotoFile(entry.name))
+    .slice(0, 250)
+    .map((entry) => ({
+      name: entry.name,
+      url: pathToFileURL(path.join(folder, entry.name)).href,
+    }));
+});
+ipcMain.handle('dashboard:set-tasks', (_event, tasks) => {
+  const validatedTasks = validateDashboardTasks(tasks);
+  prefs.widgetOpts.tasks.items = validatedTasks;
+  saveSettings();
+  broadcastState();
+  return validatedTasks;
+});
+ipcMain.handle('dashboard:set-widget-options', (_event, widgetId, options) => {
+  const type = String(widgetId);
+  const validatedOptions = validateDashboardWidgetOptions(type, options);
+  prefs.widgetOpts[type] = { ...prefs.widgetOpts[type], ...validatedOptions };
+  saveSettings();
+  broadcastState();
+  return validatedOptions;
+});
 ipcMain.handle('startup:get', () => ({ ...startupBatch.getStartupStatus(), packaged: app.isPackaged }));
 ipcMain.handle('startup:set', (_e, enabled) => startupBatch.setStartupEnabled(enabled === true, process.execPath));
 ipcMain.on('set', (_e, key, val) => setPref(String(key), val));
@@ -1363,11 +1416,22 @@ ipcMain.handle('stats', () => {
     uptime: os.uptime(),
   };
 });
+ipcMain.handle('battery', async () => {
+  try {
+    const battery = await require('systeminformation').battery();
+    if (!battery?.hasBattery || !Number.isFinite(battery.percent)) return null;
+    return { percent: Math.max(0, Math.min(100, battery.percent)), charging: !!battery.isCharging };
+  } catch (error) {
+    logError(error);
+    return null;
+  }
+});
 ipcMain.handle('specs', () => getSpecs());
 ipcMain.handle('specs-gpu', () => getHw());
 ipcMain.handle('gpu-stats', () => getGpuStats());
 ipcMain.handle('media-info', () => getMediaInfo());
-ipcMain.on('media-control', (_e, a) => mediaControl(String(a)));
+ipcMain.on('media-control', (_e, a) => mediaControl(String(a)).catch(logError));
+ipcMain.handle('dashboard:media-control', (_e, action) => mediaControl(String(action)));
 ipcMain.handle('net', async () => {
   try {
     const r = await withTimeout(require('systeminformation').networkStats(), 3000);

@@ -67,7 +67,7 @@ export function WeatherWidget({ options = {}, prefs }: WeatherWidgetProps) {
       <GlassCard prefs={prefs} className="flex flex-col items-center justify-center p-6 text-center min-h-[200px]">
         <Cloud className="w-12 h-12 text-gray-400 mb-2" />
         <p className="text-sm text-white/70">{error}</p>
-        <p className="text-xs text-white/40 mt-1">Set a city in Settings</p>
+        <p className="text-xs text-white/40 mt-1">Choose a city in widget settings</p>
       </GlassCard>
     );
   }

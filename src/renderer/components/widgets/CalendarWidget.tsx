@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { GlassCard } from '../GlassCard';
 
 interface CalendarWidgetProps {
@@ -9,11 +9,6 @@ interface CalendarWidgetProps {
 
 export function CalendarWidget({ options = {}, prefs }: CalendarWidgetProps) {
   const [date, setDate] = useState(new Date());
-  const [events, setEvents] = useState<Array<{title: string, time: string, color: string}>>([
-    { title: 'Team Sync', time: '10:00 AM', color: '#3b82f6' },
-    { title: 'Design Review', time: '2:30 PM', color: '#a855f7' },
-    { title: 'Code Review', time: '4:00 PM', color: '#22c55e' },
-  ]);
 
   const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const dayNames = options.mondayFirst ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -70,17 +65,8 @@ export function CalendarWidget({ options = {}, prefs }: CalendarWidgetProps) {
         })}
       </div>
 
-      <div className="border-t border-white/10 pt-3">
-        <p className="text-xs text-white/50 mb-2">{events.length} events today</p>
-        <div className="space-y-2 max-h-32 overflow-y-auto">
-          {events.map((event, i) => (
-            <div key={i} className="flex items-center gap-2 text-xs text-white/80">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: event.color }} />
-              <span className="flex-1 truncate">{event.title}</span>
-              <span className="text-white/50 whitespace-nowrap">{event.time}</span>
-            </div>
-          ))}
-        </div>
+      <div className="border-t border-white/10 pt-3 text-center">
+        <p className="text-xs text-white/50">Personal calendar events are not connected yet.</p>
       </div>
     </GlassCard>
   );
