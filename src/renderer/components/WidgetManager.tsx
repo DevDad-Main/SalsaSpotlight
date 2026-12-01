@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Check, ChevronLeft, FolderOpen, Plus, RotateCcw, Settings, Trash2, X } from 'lucide-react';
 
@@ -163,6 +163,46 @@ function WidgetOptionsForm({
 export function WidgetManager(props: WidgetManagerProps) {
   const [configuredWidget, setConfiguredWidget] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(props.onClose);
+  onCloseRef.current = props.onClose;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => [...dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )];
+    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const active = document.activeElement;
+      if (event.shiftKey && (active === items[0] || !dialog.contains(active))) {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      } else if (!event.shiftKey && (active === items[items.length - 1] || !dialog.contains(active))) {
+        event.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
 
   const instanceIdsFor = (widgetId: string) => [...new Set(
     Object.values(props.layouts).flatMap((items) => items.map((item) => item.i))
@@ -173,7 +213,7 @@ export function WidgetManager(props: WidgetManagerProps) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md" onClick={props.onClose}>
-      <section role="dialog" aria-modal="true" aria-labelledby="widget-manager-title" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="widget-manager-title" tabIndex={-1} className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             {configuredWidget && <button onClick={() => setConfiguredWidget(null)} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" aria-label="Back to widgets"><ChevronLeft className="h-4 w-4" /></button>}
@@ -182,7 +222,7 @@ export function WidgetManager(props: WidgetManagerProps) {
               <p className="mt-0.5 text-xs text-white/50">{descriptor ? 'Choose how this widget behaves.' : 'Add, remove and configure your dashboard.'}</p>
             </div>
           </div>
-          <button onClick={props.onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" aria-label="Close widget manager"><X className="h-4 w-4" /></button>
+          <button data-autofocus onClick={props.onClose} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" aria-label="Close widget manager"><X className="h-4 w-4" /></button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-5">

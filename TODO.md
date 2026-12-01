@@ -61,6 +61,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Search can open common Windows Settings pages directly, including display, sound, network, accessibility and update settings
 - ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
 - ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
+- ✅ Dashboard widget editing supports keyboard move/resize/removal, modal focus management, reduced motion and forced colors
 - ✅ Prevent duplicate Spotlight windows by gating secondary-process startup and making activation focus an existing window
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
@@ -197,11 +198,12 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [ ] Remove the unrelated macOS Finder branding where it implies unsupported shell behavior
 - [ ] Make "Edit Widgets" a clear, contextual mode
 - [ ] Improve edit-mode jiggle, handles and resize affordances
-- [ ] Add keyboard editing: Delete, arrows, Shift+arrows, Escape and undo
+- [x] Add keyboard editing: Delete, arrows, Shift+arrows and Escape
+- [ ] Add undo for dashboard widget editing
 - [ ] Add drag and resize snap feedback
 - [ ] Add staggered, low-motion entrance animations
 - [ ] Improve widget hover and focus states
-- [ ] Add a designed empty state
+- [x] Add an accessible empty state with a direct widget-manager action
 - [ ] Add an Add Widgets sheet or popover instead of multiple small dock buttons
 - [ ] Add widget category search and recent widgets
 - [ ] Make dashboard opening feel like a premium Quick Look/panel rather than a static page
@@ -282,6 +284,9 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [x] Add visible keyboard focus rings to Spotlight and Settings controls
 - [x] Add forced-colors support for Spotlight and Settings
 - [x] Add programmatic labels to Settings controls and navigation
+- [x] Add keyboard move/resize/removal and screen-reader instructions for dashboard widgets
+- [x] Add focus trapping, Escape-to-close and focus restoration to the widget manager
+- [x] Add visible dashboard focus rings, reduced-motion handling and forced-colors support
 - [ ] Add screen-reader labels for every action across all app surfaces
 - [ ] Respect Windows text scaling
 - [x] Respect reduced-motion preferences in Spotlight and Settings

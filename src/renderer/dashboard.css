@@ -12,3 +12,36 @@ body {
   color: #f8fafc;
   background: #0b1220;
 }
+
+:focus-visible {
+  outline: 2px solid #a5b4fc !important;
+  outline-offset: 3px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  body,
+  #root {
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .dashboard-titlebar {
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .react-grid-item {
+    outline: 1px solid CanvasText;
+  }
+}

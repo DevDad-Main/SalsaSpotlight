@@ -18,6 +18,7 @@ import { MusicWidget } from './widgets/MusicWidget';
 import { ClockWidget } from './widgets/ClockWidget';
 import { WidgetManager } from './WidgetManager';
 import { CN } from '../utils/cn';
+import { updateWidgetWithArrow } from '../../../dashboard-keyboard.mjs';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -169,6 +170,29 @@ export default function App({ prefs }: AppProps) {
     closeContextMenu();
   }, [closeContextMenu, updateLayouts]);
 
+  const handleWidgetKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>, widget: WidgetItem) => {
+    if (!isEditMode || event.target !== event.currentTarget) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setIsEditMode(false);
+      return;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      removeWidget(widget.i);
+      return;
+    }
+
+    if (!event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+
+    updateLayouts((items, bp) => items.map((item) => (
+      bp === breakpoint && item.i === widget.i
+        ? updateWidgetWithArrow(item, event.key, event.shiftKey, COLS[bp])
+        : item
+    )));
+  }, [breakpoint, isEditMode, removeWidget, updateLayouts]);
+
   const addWidget = useCallback((size: keyof typeof WIDGET_SIZES = 'small', widgetTypeId?: string) => {
     const widgetType = WIDGET_TYPES.find((type) => type.id === widgetTypeId)
       || WIDGET_TYPES[0];
@@ -258,7 +282,8 @@ export default function App({ prefs }: AppProps) {
             <Settings className="h-3.5 w-3.5" /> Manage widgets
           </button>
           <button 
-            onClick={() => setIsEditMode(!isEditMode)} 
+            onClick={() => setIsEditMode(!isEditMode)}
+            aria-pressed={isEditMode}
             className={CN('no-drag px-2 py-1 rounded transition', {
               'bg-amber-500/80 text-black font-semibold': isEditMode,
               'bg-white/10 hover:bg-white/20': !isEditMode,
@@ -305,50 +330,58 @@ export default function App({ prefs }: AppProps) {
           isResizable={isEditMode}
           resizeHandles={['se', 'sw', 'ne', 'nw', 's', 'w', 'e', 'n']}
         >
-          {layout.map((item) => (
-            <div
-              key={item.i}
-              data-grid={item}
-              onContextMenu={(e) => handleContextMenu(e, item.i)}
-              className={CN(
-                'relative rounded-3xl transition-all duration-300 ease-out overflow-hidden',
-                isEditMode && 'animate-[wiggle_0.25s_infinite_alternate]'
-              )}
-            >
-              {/* Drag Handle */}
-              {isEditMode && (
-                <div className="drag-handle absolute top-2 left-2 z-50 w-6 h-6 bg-white/10 backdrop-blur rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-white/20 transition-colors">
-                  <Move className="w-4 h-4 text-white/70" />
+          {layout.map((item) => {
+            const widgetType = WIDGET_TYPES.find((type) => item.i === type.id || item.i.startsWith(`${type.id}-`)) || WIDGET_TYPES[0];
+            return (
+              <div
+                key={item.i}
+                data-grid={item}
+                role="group"
+                aria-label={`${widgetType.title} widget${isEditMode ? ', use arrow keys to move, Shift plus arrow keys to resize, Delete to remove, or Escape to finish editing' : ''}`}
+                aria-keyshortcuts={isEditMode ? 'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Delete Escape' : undefined}
+                tabIndex={isEditMode ? 0 : -1}
+                onKeyDown={(event) => handleWidgetKeyDown(event, item)}
+                onContextMenu={(e) => handleContextMenu(e, item.i)}
+                className={CN(
+                  'relative rounded-3xl transition-all duration-300 ease-out overflow-hidden',
+                  isEditMode && 'animate-[wiggle_0.25s_infinite_alternate]'
+                )}
+              >
+                {/* Drag Handle */}
+                {isEditMode && (
+                  <div className="drag-handle absolute top-2 left-2 z-50 w-6 h-6 bg-white/10 backdrop-blur rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-white/20 transition-colors">
+                    <Move className="w-4 h-4 text-white/70" />
+                  </div>
+                )}
+
+                {/* Delete button in Edit Mode */}
+                {isEditMode && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      removeWidget(item.i);
+                    }}
+                    className="absolute top-2 right-2 z-50 w-6 h-6 bg-red-500/80 backdrop-blur text-white rounded-full flex items-center justify-center text-xs font-bold shadow-md hover:bg-red-600 transition-colors"
+                    aria-label={`Remove ${widgetType.title} widget`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+
+                {/* Resize Handle Indicator */}
+                {isEditMode && (
+                  <div className="absolute bottom-2 right-2 w-6 h-6 bg-white/10 backdrop-blur rounded-br-2xl flex items-end justify-end pointer-events-none">
+                    <div className="w-3 h-3 border-b-2 border-r-2 border-white/30" />
+                  </div>
+                )}
+
+                <div className="h-full w-full">
+                  {renderWidget(item.i)}
                 </div>
-              )}
-
-              {/* Delete button in Edit Mode */}
-              {isEditMode && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    removeWidget(item.i);
-                  }}
-                  className="absolute top-2 right-2 z-50 w-6 h-6 bg-red-500/80 backdrop-blur text-white rounded-full flex items-center justify-center text-xs font-bold shadow-md hover:bg-red-600 transition-colors"
-                  aria-label="Remove widget"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-
-              {/* Resize Handle Indicator */}
-              {isEditMode && (
-                <div className="absolute bottom-2 right-2 w-6 h-6 bg-white/10 backdrop-blur rounded-br-2xl flex items-end justify-end pointer-events-none">
-                  <div className="w-3 h-3 border-b-2 border-r-2 border-white/30" />
-                </div>
-              )}
-
-              <div className="h-full w-full">
-                {renderWidget(item.i)}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </ResponsiveGridLayout>
 
         {/* Empty state / Add widget placeholder */}
@@ -357,7 +390,9 @@ export default function App({ prefs }: AppProps) {
             <div className="text-center text-white/50 p-8">
               <Plus className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-medium">No widgets yet</p>
-              <p className="text-sm mt-1">Open Manage widgets to add your first widget.</p>
+              <button onClick={() => setWidgetManagerOpen(true)} className="pointer-events-auto mt-3 rounded-xl bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25">
+                Open widget manager
+              </button>
             </div>
           </div>
         )}
@@ -429,6 +464,8 @@ export default function App({ prefs }: AppProps) {
             'bg-white/15 hover:bg-white/25': !isEditMode,
           })}
           title={isEditMode ? 'Done Editing' : 'Edit Widgets'}
+          aria-label={isEditMode ? 'Finish editing widgets' : 'Edit widgets'}
+          aria-pressed={isEditMode}
         >
           {isEditMode ? <CheckSquare className="w-6 h-6" /> : <Edit3 className="w-6 h-6" />}
         </button>
