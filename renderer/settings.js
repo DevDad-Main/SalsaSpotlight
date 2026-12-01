@@ -243,12 +243,14 @@ function control(item) {
     case 'toggle': {
       wrap.innerHTML = '<label class="sw"><input type="checkbox"><i></i></label>';
       input = wrap.querySelector('input');
+      input.setAttribute('aria-label', item.label);
       input.onchange = () => (item.widget ? window.api.toggleWidget(item.widget) : set(item.key, input.checked));
       reg(() => { input.checked = item.widget ? !!state.open[item.widget] : !!get(item.key); });
       break;
     }
     case 'select': {
       input = document.createElement('select');
+      input.setAttribute('aria-label', item.label);
       item.options.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; input.append(o); });
       input.onchange = () => set(item.key, input.value);
       wrap.append(input);
@@ -264,6 +266,7 @@ function control(item) {
     }
     case 'wsize': {
       input = document.createElement('select');
+      input.setAttribute('aria-label', item.label);
       [['xs', 'Mini'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; input.append(o); });
       input.style.minWidth = '120px';
       input.onchange = () => window.api.setWidgetSize(item.widget, input.value);
@@ -274,6 +277,7 @@ function control(item) {
     case 'range': {
       input = document.createElement('input');
       input.type = 'range'; input.min = item.min; input.max = item.max; input.step = item.step;
+      input.setAttribute('aria-label', item.label);
       const val = document.createElement('span');
       val.className = 'val';
       input.oninput = () => { val.textContent = item.fmt(Number(input.value)); set(item.key, Number(input.value)); };
@@ -284,6 +288,7 @@ function control(item) {
     case 'text': {
       input = document.createElement('input');
       input.type = 'text';
+      input.setAttribute('aria-label', item.label);
       let t;
       input.oninput = () => { clearTimeout(t); t = setTimeout(() => set(item.key, input.value), 600); };
       wrap.append(input);
@@ -293,9 +298,18 @@ function control(item) {
     case 'swatch': {
       const box = document.createElement('div');
       box.className = 'sws';
-      SWATCHES.forEach((c) => { const b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.onclick = () => set(item.key, c); box.append(b); });
+      SWATCHES.forEach((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.background = c;
+        b.dataset.c = c;
+        b.setAttribute('aria-label', `Set accent color ${c}`);
+        b.onclick = () => set(item.key, c);
+        box.append(b);
+      });
       const pick = document.createElement('input');
       pick.type = 'color';
+      pick.setAttribute('aria-label', 'Choose custom accent color');
       pick.oninput = () => set(item.key, pick.value);
       box.append(pick);
       wrap.append(box);
@@ -304,6 +318,7 @@ function control(item) {
     }
     case 'button': {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'btn';
       b.textContent = item.btn || 'Reset';
       b.onclick = async () => {
@@ -375,6 +390,7 @@ function control(item) {
       wrap.innerHTML = '<label class="sw"><input type="checkbox" id="sn-chk"><i></i></label><span class="val" id="sn-stat" style="min-width:60px"></span>';
       const input = wrap.querySelector('#sn-chk');
       const stat = wrap.querySelector('#sn-stat');
+      input.setAttribute('aria-label', item.label);
       const refreshStatus = () => {
         window.api.getStartupStatus().then((st) => {
           if (!st.available) {
@@ -755,6 +771,7 @@ function actionPage() {
     action.append(option);
   });
   const saveButton = document.createElement('button');
+  saveButton.type = 'button';
   saveButton.className = 'btn primary';
   saveButton.textContent = 'Add shortcut';
   const status = document.createElement('span');
@@ -811,6 +828,7 @@ function actionPage() {
       desc.textContent = `Search “${alias.trigger}” · ${commandActions.find(([id]) => id === alias.command)?.[1] || alias.command}`;
       text.append(label, desc);
       const remove = document.createElement('button');
+      remove.type = 'button';
       remove.className = 'btn';
       remove.textContent = 'Remove';
       remove.setAttribute('aria-label', `Remove ${alias.label} shortcut`);
@@ -903,7 +921,12 @@ function showPage() {
   controls = [];
   main.replaceChildren();
   main.scrollTop = 0;
-  nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === page));
+  nav.querySelectorAll('button').forEach((b) => {
+    const selected = b.dataset.p === page;
+    b.classList.toggle('on', selected);
+    if (selected) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   if (page === 'widgets') widgetPage();
   else if (page === 'updates') updatesPage();
   else if (page === 'logs') logsPage();
@@ -948,6 +971,7 @@ function init(s) {
       Object.entries(all).forEach(([id, p]) => {
         const b = document.createElement('button');
         b.dataset.p = id;
+        b.type = 'button';
         b.innerHTML = `${lucide(p.icon, 16)}  <span>${esc(p.title)}</span>`;
         b.onclick = () => { page = id; showPage(); };
         nav.append(b);

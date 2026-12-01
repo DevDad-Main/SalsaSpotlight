@@ -9,6 +9,7 @@ const { autoUpdater } = require('electron-updater');
 const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
 const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
+const { writeSettingsAtomically } = require('./settings-storage');
 const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
 
 const STARTUP_STABLE_RUN_MS = 10 * 60 * 1000;
@@ -214,11 +215,29 @@ function loadSettings() {
   prefs.launchAtLogin = app.getLoginItemSettings().openAtLogin;
 }
 let saveTimer;
+let pendingSettingsWrites = 0;
+let settingsWriteQueue = Promise.resolve();
+let flushingSettingsBeforeQuit = false;
+let settingsFlushedBeforeQuit = false;
+function queueSettingsWrite(snapshot) {
+  pendingSettingsWrites++;
+  settingsWriteQueue = settingsWriteQueue
+    .then(() => writeSettingsAtomically(settingsFile(), snapshot))
+    .catch((error) => logError(error))
+    .finally(() => { pendingSettingsWrites--; });
+  return settingsWriteQueue;
+}
+function flushSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  return queueSettingsWrite(structuredClone({ ...settings, prefs }));
+}
 function saveSettings() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => fs.writeFile(settingsFile(), JSON.stringify({ ...settings, prefs }), (error) => {
-    if (error) logError(error);
-  }), 300);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    queueSettingsWrite(structuredClone({ ...settings, prefs }));
+  }, 300);
 }
 
 const state = () => ({
@@ -1815,7 +1834,17 @@ app.whenReady().then(() => {
   }, ms));
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', (event) => {
+  quitting = true;
+  if (settingsFlushedBeforeQuit) return;
+  event.preventDefault();
+  if (flushingSettingsBeforeQuit) return;
+  flushingSettingsBeforeQuit = true;
+  flushSettings().then(() => {
+    settingsFlushedBeforeQuit = true;
+    app.quit();
+  });
+});
 app.on('second-instance', () => { if (win && !win.isVisible()) toggle(); });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); poller?.kill(); });
 app.on('window-all-closed', (e) => e.preventDefault());

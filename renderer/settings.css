@@ -25,9 +25,10 @@ h2 { font-size: 13px; font-weight: 600; margin: 22px 0 8px; color: var(--muted);
 .ctl .val { font-size: 12px; color: var(--muted); min-width: 36px; text-align: right; }
 
 .sw { position: relative; width: 42px; height: 22px; display: block; cursor: pointer; }
-.sw input { display: none; }
+.sw input { position: absolute; inset: 0; width: 42px; height: 22px; margin: 0; opacity: 0; cursor: pointer; }
 .sw i { position: absolute; inset: 0; border-radius: 22px; border: 1.5px solid var(--muted); transition: all 0.2s; }
 .sw i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--muted); transition: all 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sw input:checked + i { background: var(--accent); border-color: var(--accent); }
 .sw input:checked + i::after { left: 25px; background: #fff; width: 12px; height: 12px; top: 3.5px; }
 
@@ -102,6 +103,7 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
   font: inherit; font-size: 11px; font-weight: 600; color: var(--text);
 }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#find:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .appearance-preview-item { align-items: stretch; flex-direction: column; }
 .appearance-presets-item { align-items: stretch; flex-direction: column; }
 .appearance-presets-item .ctl { flex: 1; flex-direction: column; align-items: stretch; }
@@ -151,4 +153,24 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 @media (prefers-color-scheme: light) {
   .appearance-preview[data-theme="system"] { background-color: #edf0f7; color: #20212a; }
   .appearance-preview[data-theme="system"] .ap-bar, .appearance-preview[data-theme="system"] .ap-result { background: rgba(255,255,255,.82); border-color: rgba(0,0,0,.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  html, body { background: Canvas; color: CanvasText; }
+  .card, .item, .btn, .s-hit, select, input, textarea { border-color: CanvasText; }
+  .card, .btn, .s-hit, select, input, textarea { background: Canvas; color: CanvasText; }
+  nav button { color: CanvasText; }
+  nav button.on, .btn.primary { background: Highlight; color: HighlightText; }
+  nav button.on::before { background: HighlightText; }
+  .btn:disabled { color: GrayText; }
+  .status.ok, .status.no { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }

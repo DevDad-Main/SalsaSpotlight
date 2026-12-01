@@ -59,6 +59,7 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Spotlight details show file metadata and folder contents, with clipboard previews masking likely secrets
 - ✅ Settings has focused navigation, a live Spotlight preview, appearance presets and validated built-in command aliases
 - ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
+- ✅ Settings writes use atomic replacement and flush pending changes on quit; Spotlight and Settings support focus rings, reduced motion and forced colors
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
 - ✅ Runtime dependency audit is clean; remaining findings are moderate advisories in the build toolchain
@@ -273,17 +274,19 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 
 ### 14. Reliability and accessibility
 
-- [ ] Keyboard-only end-to-end navigation
-- [ ] Visible focus rings
-- [ ] High-contrast theme support
-- [ ] Screen-reader labels for every action
+- [ ] Keyboard-only end-to-end navigation across every app surface
+- [x] Add visible keyboard focus rings to Spotlight and Settings controls
+- [x] Add forced-colors support for Spotlight and Settings
+- [x] Add programmatic labels to Settings controls and navigation
+- [ ] Add screen-reader labels for every action across all app surfaces
 - [ ] Respect Windows text scaling
-- [ ] Respect Windows reduced-motion and transparency settings
+- [x] Respect reduced-motion preferences in Spotlight and Settings
+- [ ] Respect Windows transparency settings
 - [ ] Test on 100%, 125%, 150%, 175% and 200% scaling
 - [ ] Test 1280×720, 1920×1080 and ultrawide layouts
 - [ ] Test multi-monitor DPI changes
 - [ ] Improve error reporting and app recovery
-- [ ] Add crash-safe settings writes
+- [x] Write settings through atomic replacement and flush pending changes on quit
 - [ ] Add settings schema/version migration
 - [ ] Document privacy behavior for every network call
 

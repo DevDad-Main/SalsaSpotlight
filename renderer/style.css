@@ -283,3 +283,42 @@ body.noshadow #details { box-shadow: none; }
 .ko-k .plus { color: var(--muted); font-size: 11px; }
 .ko-d { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
 body.keys #wrap { min-height: var(--keys-panel-height, 440px); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#q:focus-visible { border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  html, body { color: CanvasText; }
+  #app, #details, #keys-ov {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  #q { color: FieldText; }
+  #q::placeholder { color: GrayText; }
+  .chip-btn, .result-filter, .d-act {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .chip-btn.on, .result-filter.on, .d-act.pri, li.row.sel, #toast {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  li.row.sel .t, li.row.sel .s, li.row.sel .tag, .d-act.pri .d-kbd { color: HighlightText; }
+  .ico, .tag, .empty-mark, .d-icon, .d-clip-preview, .d-folder-preview { color: CanvasText; background: Canvas; }
+  .d-clip-preview, .d-folder-preview { border-color: CanvasText; }
+}
