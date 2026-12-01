@@ -8,6 +8,7 @@ const { spawn, execFile } = require('child_process');
 const { autoUpdater } = require('electron-updater');
 const startupBatch = require('./startup-batch');
 const { validateDashboardLayout } = require('./dashboard-layout');
+const { validateCommandAliases, toSearchCommands } = require('./command-aliases');
 const { isSupportedPhotoFile, validateDashboardTasks, validateDashboardWidgetOptions } = require('./dashboard-data');
 
 const STARTUP_STABLE_RUN_MS = 10 * 60 * 1000;
@@ -67,6 +68,13 @@ const WIDGETS = {
   calendarEvents: { title: 'Upcoming Events', size: [330, 260] },
   media: { title: 'Now Playing', size: [330, 220] },
 };
+function supportedCommandActions() {
+  return [
+    'winsettings', 'prefs', 'dashboard', 'taskmgr', 'update', 'lock', 'peek',
+    'spawn', 'hideall', 'resetlayout', 'reindex', 'screenshot', 'quit',
+    ...Object.keys(WIDGETS).map((type) => `w-${type}`),
+  ];
+}
 const SIZES = { xs: 0.5, s: 0.8, m: 1, l: 1.3, xl: 1.7 };
 const SIZE_LABELS = { xs: 'Mini', s: 'Small', m: 'Medium', l: 'Large', xl: 'Extra large' };
 const ENGINES = {
@@ -75,6 +83,12 @@ const ENGINES = {
   duckduckgo: 'https://duckduckgo.com/?q=',
   brave: 'https://search.brave.com/search?q=',
 };
+const APPEARANCE_PRESETS = {
+  system: { theme: 'system', spotlightEffect: 'solid', spotlightBlur: 50, accent: '#8b95ff', tint: 0.45, auroraColor: 'accent' },
+  sequoia: { theme: 'dark', spotlightEffect: 'glass', spotlightBlur: 62, accent: '#8b95ff', tint: 0.72, auroraColor: 'accent' },
+  tahoe: { theme: 'system', spotlightEffect: 'frosted', spotlightBlur: 74, accent: '#46c8ff', tint: 0.58, auroraColor: 'accent' },
+  goldenGate: { theme: 'dark', spotlightEffect: 'aurora', spotlightBlur: 60, accent: '#ffb85c', tint: 0.68, auroraColor: 'amber' },
+};
 
 const DEFAULTS = {
   v: 2,
@@ -82,6 +96,7 @@ const DEFAULTS = {
   spotlightEffect: 'solid',
   spotlightBlur: 50,
   auroraColor: 'accent',
+  appearancePreset: 'system',
   indexEvery: 10,
   peekKey: 'Alt+W',
   launchAtLogin: false,
@@ -108,6 +123,7 @@ const DEFAULTS = {
   widgetOpacity: 0.9,
   widgetScale: 1,
   search: { apps: true, files: true, folders: true, calc: true, commands: true, web: true, recents: true, maxResults: 8, engine: 'google' },
+  commandAliases: [],
   dashboardLayout: null,
   widgetLayout: {},
   widgetGridCols: 0,
@@ -189,6 +205,12 @@ function loadSettings() {
     logError(error);
     prefs.widgetOpts.tasks.items = [];
   }
+  try {
+    prefs.commandAliases = validateCommandAliases(prefs.commandAliases, supportedCommandActions());
+  } catch (error) {
+    logError(error);
+    prefs.commandAliases = [];
+  }
   prefs.launchAtLogin = app.getLoginItemSettings().openAtLogin;
 }
 let saveTimer;
@@ -215,12 +237,23 @@ function broadcastState() {
 }
 
 function setPref(key, val) {
+  if (key === 'commandAliases') {
+    try {
+      val = validateCommandAliases(val, supportedCommandActions());
+    } catch (error) {
+      logError(error);
+      return;
+    }
+  }
   const parts = key.split('.');
   let o = prefs;
   for (const p of parts.slice(0, -1)) { o = o[p]; if (!isObj(o)) return; }
   const last = parts[parts.length - 1];
   if (!(last in o)) return;
   o[last] = val;
+  if (['theme', 'spotlightEffect', 'spotlightBlur', 'auroraColor', 'accent', 'tint'].includes(key)) {
+    prefs.appearancePreset = 'custom';
+  }
   saveSettings();
   onPref(key);
   broadcastState();
@@ -287,6 +320,7 @@ function commandList(q = '') {
     { id: 'reindex', title: 'Rebuild search index', sub: 'Rescan files and apps', kw: 'refresh rescan index rebuild' },
     { id: 'screenshot', title: 'Take screenshot', sub: 'Capture screen and save to Pictures', kw: 'screenshot capture screen grab print snap' },
     { id: 'quit', title: 'Quit Spotlight', sub: 'Exit the launcher', kw: 'exit close quit shutdown' },
+    ...toSearchCommands(prefs.commandAliases),
   ];
 }
 
@@ -531,7 +565,7 @@ function search(raw) {
   const c = !filtered && S.calc && calc(raw);
   if (c) out.push(c);
   for (const [, it] of hits.slice(0, S.maxResults)) {
-    if (it.cmd) out.push({ kind: 'cmd', title: it.cmd.title, sub: it.cmd.sub, cmd: it.cmd.id });
+    if (it.cmd) out.push({ kind: 'cmd', title: it.cmd.title, sub: it.cmd.sub, cmd: it.cmd.action || it.cmd.id });
     else out.push({ kind: kindOf(it.k), title: it.n, sub: path.dirname(it.p), path: it.p, k: it.k });
   }
   if (S.web && !filtered) out.push({ kind: 'web', title: `Search the web for "${raw.trim()}"`, sub: 'Opens in your browser' });
@@ -1381,6 +1415,28 @@ ipcMain.handle('dashboard:set-widget-options', (_event, widgetId, options) => {
   broadcastState();
   return validatedOptions;
 });
+ipcMain.handle('actions:set-aliases', (_event, aliases) => {
+  const validatedAliases = validateCommandAliases(aliases, supportedCommandActions());
+  prefs.commandAliases = validatedAliases;
+  saveSettings();
+  broadcastState();
+  return validatedAliases;
+});
+ipcMain.handle('appearance:apply-preset', (_event, presetId) => {
+  const preset = APPEARANCE_PRESETS[String(presetId)];
+  if (!preset) throw new TypeError('Unsupported appearance preset');
+  const effectChanged = prefs.spotlightEffect !== preset.spotlightEffect;
+  Object.assign(prefs, preset, { appearancePreset: String(presetId) });
+  nativeTheme.themeSource = prefs.theme;
+  if (effectChanged) {
+    const previousWindow = win;
+    createWindow();
+    if (previousWindow && !previousWindow.isDestroyed()) previousWindow.destroy();
+  }
+  saveSettings();
+  broadcastState();
+  return String(presetId);
+});
 ipcMain.handle('startup:get', () => ({ ...startupBatch.getStartupStatus(), packaged: app.isPackaged }));
 ipcMain.handle('startup:set', (_e, enabled) => startupBatch.setStartupEnabled(enabled === true, process.execPath));
 ipcMain.on('set', (_e, key, val) => setPref(String(key), val));
@@ -1535,14 +1591,25 @@ ipcMain.handle('file-info', async (_e, p) => {
   try {
     const fp = String(p);
     const st = fs.statSync(fp);
+    const isDir = st.isDirectory();
     const info = {
       name: path.basename(fp),
       dir: path.dirname(fp),
-      isDir: st.isDirectory(),
-      size: st.isDirectory() ? null : st.size,
+      isDir,
+      extension: isDir ? '' : path.extname(fp).toLowerCase(),
+      size: isDir ? null : st.size,
       mtime: st.mtimeMs,
       target: null,
     };
+    if (isDir) {
+      const children = [];
+      for await (const entry of await fs.promises.opendir(fp)) {
+        if (children.length === 6) break;
+        children.push({ name: entry.name, isDir: entry.isDirectory() });
+      }
+      info.items = children.slice(0, 5);
+      info.hasMoreItems = children.length > 5;
+    }
     if (/\.lnk$/i.test(fp)) {
       const out = await runText('powershell', ['-NoProfile', '-NonInteractive', '-Command',
         `(New-Object -ComObject WScript.Shell).CreateShortcut(${psq(fp)}).TargetPath`], 3000);

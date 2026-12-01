@@ -43,6 +43,9 @@ const TAGS = { app: 'App', folder: 'Folder', file: 'File', cmd: 'Command', calc:
 const GROUPS = { calc: 'Calculator', app: 'Applications', cmd: 'Commands', folder: 'Folders', file: 'Files', clip: 'Clipboard', web: 'Web' };
 const ORDER = Object.keys(GROUPS);
 const FILTER_KIND = { app: 'apps', file: 'files', folder: 'files', cmd: 'actions', calc: 'actions', clip: 'clipboard', web: 'web' };
+const displayResultTitle = (result, maxLength = 220) => result.kind === 'clip'
+  ? window.spotlightDetailUtils.safeClipboardPreview(result.value, maxLength).text || 'Clipboard item'
+  : result.title;
 
 function arrange(r) {
   if (r.length < 2 || !input.value.trim()) return r;
@@ -143,6 +146,7 @@ function render() {
     li.setAttribute('aria-posinset', String(i + 1));
     li.setAttribute('aria-setsize', String(results.length));
     li.style.animationDelay = Math.min(i * 16, 128) + 'ms';
+    const displayTitle = displayResultTitle(r, 90);
     const ico = document.createElement('div');
     ico.className = 'ico';
     ico.setAttribute('aria-hidden', 'true');
@@ -166,7 +170,7 @@ function render() {
     txt.className = 'txt';
     const t = document.createElement('div');
     t.className = 't';
-    t.append(...hlNodes(r.title, input.value));
+    t.append(...hlNodes(displayTitle, input.value));
     const s = document.createElement('div');
     s.className = 's';
     s.textContent = r.sub || '';
@@ -184,7 +188,7 @@ function render() {
   if (results.length) input.setAttribute('aria-activedescendant', `spotlight-result-${sel}`);
   else input.removeAttribute('aria-activedescendant');
   $('result-status').textContent = results.length
-    ? `${results.length} ${results.length === 1 ? 'result' : 'results'}. Best match: ${results[0].title}.`
+    ? `${results.length} ${results.length === 1 ? 'result' : 'results'}. Best match: ${displayResultTitle(results[0])}.`
     : input.value.trim() ? `No results for ${input.value.trim()}.` : 'Start typing to search.';
   emptyState.hidden = results.length > 0;
   $('empty-title').textContent = input.value.trim() ? 'No results found' : 'Start typing to search';
@@ -346,13 +350,43 @@ function renderDetails() {
     details.append(empty);
     return;
   }
+  const preview = document.createElement('div');
+  preview.className = 'd-preview';
+  const icon = document.createElement('div');
+  icon.className = 'd-icon';
+  icon.innerHTML = ICONS[r.kind] || ICONS.file;
   const name = document.createElement('div');
   name.className = 'd-name';
-  name.textContent = r.title;
+  name.textContent = displayResultTitle(r);
   const kind = document.createElement('div');
   kind.className = 'd-kind';
   kind.textContent = TAGS[r.kind] || r.kind;
-  details.append(name, kind);
+  const heading = document.createElement('div');
+  heading.className = 'd-preview-copy';
+  heading.append(name, kind);
+  preview.append(icon, heading);
+  if (r.path && ['app', 'file', 'folder'].includes(r.kind)) {
+    window.api.icon(r.path).then((url) => {
+      if (!url || !detailsOpen || results[sel] !== r) return;
+      const image = document.createElement('img');
+      image.alt = '';
+      image.draggable = false;
+      image.src = url;
+      icon.replaceChildren(image);
+    }).catch((error) => console.warn('Could not load the details icon.', error));
+  }
+  if (r.kind === 'clip') {
+    const safe = window.spotlightDetailUtils.safeClipboardPreview(r.value);
+    const snippet = document.createElement('p');
+    snippet.className = 'd-clip-preview';
+    snippet.textContent = safe.text || 'Empty clipboard entry';
+    if (safe.redacted) {
+      snippet.dataset.redacted = 'true';
+      snippet.title = 'Likely sensitive values are hidden in this preview.';
+    }
+    preview.append(snippet);
+  }
+  details.append(preview);
 
   const info = document.createElement('div');
   info.className = 'd-info';
@@ -392,9 +426,8 @@ function renderDetails() {
   details.append(acts);
 
   row('Kind', TAGS[r.kind]);
-  if (r.path) row('Location', r.path);
-  else if (r.sub) row('Info', r.sub);
-  if (r.kind === 'calc' || r.kind === 'clip') row('Value', String(r.value ?? ''));
+  if (!r.path && r.sub) row('Info', r.sub);
+  if (r.kind === 'calc') row('Result', String(r.value ?? ''));
   if (r.kind === 'cmd' && r.cmd) row('Command', r.cmd);
   details.append(info);
 
@@ -405,12 +438,40 @@ function renderDetails() {
     details.append(pending);
     getFileInfo(r.path).then((fi) => {
       if (!detailsOpen || results[sel] !== r) return;
+      if (!fi) {
+        pending.textContent = 'File information is unavailable.';
+        return;
+      }
       pending.remove();
-      if (!fi) return;
       row('Name', fi.name);
+      row('Type', fi.isDir ? 'Folder' : fi.extension === '.lnk' ? 'Shortcut' : fi.extension === '.exe' ? 'Windows application' : fi.extension ? `${fi.extension.slice(1).toUpperCase()} file` : 'File');
+      row('Location', fi.dir);
       if (fi.target) row('Opens', fi.target);
       row('Size', fmtSize(fi.size));
       row('Modified', fmtDate(fi.mtime));
+      if (fi.isDir && fi.items?.length) {
+        const folder = document.createElement('div');
+        folder.className = 'd-folder-preview';
+        const label = document.createElement('b');
+        label.textContent = 'Inside this folder';
+        const contents = document.createElement('ul');
+        fi.items.forEach((entry) => {
+          const item = document.createElement('li');
+          item.textContent = `${entry.isDir ? 'Folder' : 'File'} · ${entry.name}`;
+          contents.append(item);
+        });
+        if (fi.hasMoreItems) {
+          const more = document.createElement('li');
+          more.textContent = 'More items…';
+          contents.append(more);
+        }
+        folder.append(label, contents);
+        details.append(folder);
+      }
+    }).catch((error) => {
+      if (!detailsOpen || results[sel] !== r) return;
+      console.error('File details could not be loaded:', error);
+      pending.textContent = 'File information could not be loaded.';
     });
   }
 }

@@ -207,7 +207,7 @@ body.noanim .aurora i { animation: none !important; }
 
 /* Details panel — separate floating card beside the spotlight */
 #details {
-  display: none; width: 300px; flex: none;
+  display: none; width: 320px; max-width: 32vw; flex: none;
   flex-direction: column; gap: 10px; padding: 16px;
   border: 1px solid var(--edge); border-radius: var(--lr, 22px);
   background: linear-gradient(var(--wash), var(--wash)), var(--tint);
@@ -223,6 +223,13 @@ body.noshadow #details { box-shadow: none; }
 .d-h { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
 .d-name { font-size: 15px; font-weight: 600; word-break: break-word; letter-spacing: -0.005em; }
 .d-kind { font-size: 11.5px; color: var(--muted); }
+.d-preview { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; }
+.d-icon { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--tile); color: var(--accent); }
+.d-icon svg, .d-icon img { width: 28px; height: 28px; object-fit: contain; }
+.d-preview-copy { min-width: 0; }
+.d-preview-copy .d-name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.d-clip-preview { grid-column: 1 / -1; max-height: 84px; overflow: hidden; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--tile); color: var(--text); font-size: 11.5px; line-height: 1.5; user-select: text; overflow-wrap: anywhere; }
+.d-clip-preview[data-redacted="true"] { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .d-acts { display: flex; flex-direction: column; gap: 4px; }
 .d-act {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -240,6 +247,10 @@ body.noshadow #details { box-shadow: none; }
 .d-row { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; }
 .d-row span:first-child { color: var(--muted); flex: none; }
 .d-row span:last-child { text-align: right; word-break: break-all; }
+.d-folder-preview { padding-top: 10px; border-top: 1px solid var(--line); }
+.d-folder-preview b { display: block; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
+.d-folder-preview ul { list-style: none; display: grid; gap: 5px; }
+.d-folder-preview li { overflow: hidden; color: var(--text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .d-pending, .d-empty { font-size: 11.5px; color: var(--muted); }
 
 /* Toast */

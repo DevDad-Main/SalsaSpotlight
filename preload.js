@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
   getState: () => ipcRenderer.invoke('state'),
   onState: (cb) => ipcRenderer.on('state', (_e, s) => cb(s)),
   setSetting: (key, val) => ipcRenderer.send('set', key, val),
+  saveCommandAliases: (aliases) => ipcRenderer.invoke('actions:set-aliases', aliases),
+  applyAppearancePreset: (presetId) => ipcRenderer.invoke('appearance:apply-preset', presetId),
   toggleWidget: (t) => ipcRenderer.send('toggle-widget', t),
   setWidgetSize: (t, k) => ipcRenderer.send('set-size', t, k),
   arrange: () => ipcRenderer.send('arrange'),

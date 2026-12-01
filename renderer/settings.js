@@ -26,16 +26,18 @@ const SHORTCUTS = [
 ];
 const pct = (v) => Math.round(v * 100) + '%';
 const px = (v) => v + ' px';
+const APPEARANCE_PRESETS = [
+  { id: 'system', label: 'System', desc: 'Clean and restrained', accent: '#8b95ff' },
+  { id: 'sequoia', label: 'Sequoia', desc: 'Soft, balanced glass', accent: '#8b95ff' },
+  { id: 'tahoe', label: 'Tahoe', desc: 'Cool frosted glass', accent: '#46c8ff' },
+  { id: 'goldenGate', label: 'Golden Gate', desc: 'Warm aurora glow', accent: '#ffb85c' },
+];
 
 const PAGES = {
   general: { title: 'General', icon: 'settings', groups: [
     { title: 'Launcher', items: [
-      { key: 'hotkey', label: 'Open Spotlight with', desc: 'Ctrl + Space always works as a backup too', type: 'select', options: KEYS },
       { key: 'launchAtLogin', label: 'Launch at login', desc: 'Starts with Windows for your account only', type: 'toggle' },
       { type: 'salsanow', label: 'SalsaNOW automatic startup', desc: 'Adds SalsaSpotlight to I:\\Apps\\SalsaNOW\\StartupBatch.bat so it launches with your GFN session' },
-    ] },
-    { title: 'Privacy', items: [
-      { key: 'clipboard', label: 'Clipboard history', desc: 'Remembers copied text in memory only. Type "clip" in Spotlight. Cleared on quit.', type: 'toggle' },
     ] },
     { title: 'Folders', items: [
       { key: 'folderOpen', label: 'Open folders with', desc: 'Used when opening a folder from Spotlight', type: 'select', options: [['explorer', 'Windows Explorer'], ['explorerpp', 'Explorer++']] },
@@ -45,11 +47,29 @@ const PAGES = {
     { title: 'Help', items: [
       { key: 'showTour', label: 'Show welcome tour at startup', desc: 'Displays the 3-step intro each time SalsaSpotlight launches', type: 'toggle' },
       { type: 'button', label: 'Need a refresher?', desc: 'Open the welcome tour now', btn: 'Show help', action: () => window.api.showTour() },
-      { type: 'keys' },
     ] },
     { title: 'Reset', items: [{ type: 'button', label: 'Reset all settings', desc: 'Restore the defaults', btn: 'Reset', action: () => window.api.reset() }] },
   ] },
+  hotkeys: { title: 'Hotkeys', icon: 'keyboard', groups: [
+    { title: 'Launcher', items: [
+      { key: 'hotkey', label: 'Open Spotlight with', desc: 'Ctrl + Space always works as a backup too', type: 'select', options: KEYS },
+      { key: 'peekKey', label: 'Peek widgets with', desc: 'Show or hide desktop widgets from anywhere', type: 'select', options: PEEK_KEYS },
+    ] },
+    { title: 'Search and navigation', items: [{ type: 'keys' }] },
+  ] },
+  privacy: { title: 'Privacy', icon: 'shield', groups: [
+    { title: 'Local data', items: [
+      { key: 'clipboard', label: 'Clipboard history', desc: 'Remembers copied text in memory only. Type "clip" in Spotlight. Cleared on quit.', type: 'toggle' },
+      { type: 'note', label: 'Storage and network use', desc: 'Search history, aliases and widget settings stay in your Windows profile; clipboard history is memory-only. Weather, web search and update checks contact their providers.', badge: 'Local + network' },
+    ] },
+  ] },
   appearance: { title: 'Appearance', icon: 'palette', groups: [
+    { title: 'Preview', items: [
+      { type: 'preview', label: 'Live Spotlight preview', desc: 'The launcher updates as you change appearance settings.' },
+    ] },
+    { title: 'Presets', items: [
+      { type: 'presets', label: 'Choose a starting style', desc: 'Each preset can be customized further below.' },
+    ] },
     { title: 'Theme', items: [
       { key: 'spotlightEffect', label: 'Background effect', desc: 'Solid card, or blurred material effects', type: 'select', options: [['solid', 'Solid card'], ['acrylic', 'Acrylic (Windows blur)'], ['mica', 'Mica'], ['glass', 'Glass'], ['frosted', 'Frosted'], ['aurora', 'Aurora']] },
       { key: 'spotlightBlur', label: 'Blur strength', desc: 'How strong the background blur is', type: 'range', min: 20, max: 100, step: 5, fmt: (v) => v + '%' },
@@ -58,6 +78,11 @@ const PAGES = {
       { key: 'accent', label: 'Accent colour', type: 'swatch' },
       { key: 'tint', label: 'Spotlight glass tint', desc: 'Lower is more see-through', type: 'range', min: 0.15, max: 0.9, step: 0.05, fmt: pct },
       { key: 'animations', label: 'Animations', desc: 'Turn off for a snappier, calmer feel', type: 'toggle' },
+    ] },
+    { title: 'Reset', items: [
+      { type: 'button', label: 'Restore appearance defaults', desc: 'Reset the theme, effect, tint, blur and accent only', btn: 'Restore defaults', action: async () => {
+        await window.api.applyAppearancePreset('system');
+      } },
     ] },
     { title: 'Spotlight window', items: [
       { key: 'launcherRadius', label: 'Corner rounding', type: 'range', min: 0, max: 36, step: 1, fmt: px },
@@ -83,6 +108,11 @@ const PAGES = {
     ] },
     { title: 'Recents', items: [
       { type: 'button', label: 'Clear all recents', desc: 'Wipe usage history, frecency and query boosts - a clean slate', btn: 'Clear Recents', action: () => window.api.clearRecents() },
+    ] },
+  ] },
+  actions: { title: 'Actions', icon: 'bolt', groups: [
+    { title: 'Custom shortcuts', items: [
+      { type: 'aliasEditor', label: 'Custom command aliases', desc: 'Create a short search phrase that opens a built-in SalsaSpotlight action.' },
     ] },
   ] },
 };
@@ -186,6 +216,9 @@ function lucide(name, size = 16) {
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     widgets: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
     updates: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+    keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/>',
+    shield: '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/>',
+    bolt: '<path d="m13 2-3 8h7l-6 12 2-9H6l7-11z"/>',
     logs: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12h4"/><path d="M10 16h4"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
     refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M21 21v-5h-5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>',
@@ -273,7 +306,68 @@ function control(item) {
       const b = document.createElement('button');
       b.className = 'btn';
       b.textContent = item.btn || 'Reset';
-      b.onclick = item.action;
+      b.onclick = async () => {
+        try {
+          await item.action();
+        } catch (error) {
+          console.error(`Settings action "${item.label}" failed:`, error);
+          window.alert(`${item.label} could not be completed.`);
+        }
+      };
+      wrap.append(b);
+      break;
+    }
+    case 'note': {
+      const badge = document.createElement('span');
+      badge.className = 'val';
+      badge.textContent = item.badge || 'On device';
+      wrap.append(badge);
+      break;
+    }
+    case 'presets': {
+      const grid = document.createElement('div');
+      grid.className = 'preset-grid';
+      const status = document.createElement('span');
+      status.className = 'preset-status';
+      status.setAttribute('role', 'status');
+      const buttons = APPEARANCE_PRESETS.map((preset) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset';
+        b.dataset.preset = preset.id;
+        const swatch = document.createElement('i');
+        swatch.style.background = preset.accent;
+        const title = document.createElement('b');
+        title.textContent = preset.label;
+        const desc = document.createElement('small');
+        desc.textContent = preset.desc;
+        b.append(swatch, title, desc);
+        b.onclick = async () => {
+          status.textContent = 'Applying…';
+          try {
+            await window.api.applyAppearancePreset(preset.id);
+            status.textContent = `${preset.label} applied`;
+          } catch (error) {
+            console.error('Appearance preset could not be applied:', error);
+            status.textContent = 'Preset could not be applied';
+          }
+        };
+        grid.append(b);
+        return b;
+      });
+      wrap.append(grid, status);
+      reg(() => buttons.forEach((b) => {
+        const selected = b.dataset.preset === state.prefs.appearancePreset;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', String(selected));
+      }));
+      break;
+    }
+    case 'aliasEditor': {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = 'Create alias';
+      b.onclick = () => document.getElementById('alias-trigger')?.focus();
       wrap.append(b);
       break;
     }
@@ -312,6 +406,43 @@ function control(item) {
 
 function row(item) {
   if (item.type === 'keys') return keysBox();
+  if (item.type === 'presets') {
+    const r = document.createElement('div');
+    r.className = 'item appearance-presets-item';
+    const l = document.createElement('div');
+    l.className = 'l';
+    const title = document.createElement('b');
+    title.textContent = item.label;
+    const desc = document.createElement('small');
+    desc.textContent = item.desc;
+    l.append(title, desc);
+    r.append(l, control(item));
+    return r;
+  }
+  if (item.type === 'preview') {
+    const r = document.createElement('div');
+    r.className = 'item appearance-preview-item';
+    const l = document.createElement('div');
+    l.className = 'l';
+    const b = document.createElement('b');
+    b.textContent = item.label;
+    const desc = document.createElement('small');
+    desc.textContent = item.desc;
+    l.append(b, desc);
+    const preview = document.createElement('div');
+    preview.className = 'appearance-preview';
+    preview.innerHTML = '<div class="ap-bar"><span></span><i></i></div><div class="ap-result"><i></i><span><b>Best match</b><small>Open a favorite app</small></span><em>APP</em></div>';
+    r.append(l, preview);
+    const refreshPreview = () => {
+      preview.dataset.effect = state.prefs.spotlightEffect || 'solid';
+      preview.dataset.theme = state.prefs.theme || 'system';
+      preview.style.setProperty('--preview-accent', state.prefs.accent || '#8b95ff');
+      preview.style.setProperty('--preview-blur', `${10 + (Number(state.prefs.spotlightBlur) || 50) * 0.6}px`);
+    };
+    controls.push({ item, fn: refreshPreview });
+    refreshPreview();
+    return r;
+  }
   const r = document.createElement('div');
   r.className = 'item';
   const l = document.createElement('div');
@@ -496,7 +627,6 @@ function widgetPage() {
   main.append(group('Placement', [
     { key: 'widgetMode', label: 'Where widgets appear', desc: 'Desktop: stay on the desktop, behind your apps. Always on top: float over windows. Peek key: hidden until you press the peek shortcut.', type: 'select',
       options: [['desktop', 'Desktop only'], ['top', 'Always on top'], ['peek', 'Only when peeking']] },
-    { key: 'peekKey', label: 'Peek shortcut', desc: 'Shows or hides all widgets over your windows from anywhere', type: 'select', options: PEEK_KEYS },
     { key: 'widgetOpacity', label: 'Widget opacity', type: 'range', min: 0.4, max: 1, step: 0.05, fmt: pct },
     { key: 'widgetScale', label: 'Widget size', type: 'range', min: 0.7, max: 1.6, step: 0.05, fmt: pct },
   ], 0));
@@ -568,6 +698,146 @@ function widgetPage() {
   });
 }
 
+const COMMAND_ACTIONS = [
+  ['prefs', 'Open Spotlight settings'],
+  ['dashboard', 'Open dashboard'],
+  ['winsettings', 'Open Windows Settings'],
+  ['taskmgr', 'Open Task Manager'],
+  ['update', 'Check for updates'],
+  ['lock', 'Lock this PC'],
+  ['peek', 'Toggle widget peek'],
+  ['spawn', 'Show all widgets'],
+  ['hideall', 'Hide all widgets'],
+  ['resetlayout', 'Reset widget layout'],
+  ['reindex', 'Rebuild search index'],
+  ['screenshot', 'Take a screenshot'],
+  ['quit', 'Quit SalsaSpotlight'],
+];
+
+function actionPage() {
+  const h1 = document.createElement('h1');
+  h1.textContent = 'Actions';
+  main.append(h1);
+  main.append(group('Custom shortcuts', [
+    { type: 'aliasEditor', label: 'Custom command aliases', desc: 'Create a short search phrase that opens a built-in SalsaSpotlight action.' },
+  ], 0));
+
+  const formCard = document.createElement('div');
+  formCard.className = 'card alias-form';
+  const triggerLabel = document.createElement('label');
+  triggerLabel.textContent = 'Search phrase';
+  const trigger = document.createElement('input');
+  trigger.id = 'alias-trigger';
+  trigger.type = 'text';
+  trigger.maxLength = 40;
+  trigger.placeholder = 'e.g. secure my pc';
+  trigger.autocomplete = 'off';
+  const titleLabel = document.createElement('label');
+  titleLabel.textContent = 'Result title';
+  const title = document.createElement('input');
+  title.id = 'alias-title';
+  title.type = 'text';
+  title.maxLength = 48;
+  title.placeholder = 'e.g. Lock my PC';
+  title.autocomplete = 'off';
+  const actionLabel = document.createElement('label');
+  actionLabel.textContent = 'Action';
+  const action = document.createElement('select');
+  action.id = 'alias-command';
+  triggerLabel.htmlFor = trigger.id;
+  titleLabel.htmlFor = title.id;
+  actionLabel.htmlFor = action.id;
+  const commandActions = [...COMMAND_ACTIONS, ...Object.entries(state.widgets || {}).map(([id, label]) => [`w-${id}`, `Toggle ${label}`])];
+  commandActions.forEach(([id, label]) => {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = label;
+    action.append(option);
+  });
+  const saveButton = document.createElement('button');
+  saveButton.className = 'btn primary';
+  saveButton.textContent = 'Add shortcut';
+  const status = document.createElement('span');
+  status.className = 'alias-status';
+  status.setAttribute('role', 'status');
+  formCard.append(triggerLabel, trigger, titleLabel, title, actionLabel, action, saveButton, status);
+  main.append(formCard);
+
+  const listHeading = document.createElement('h2');
+  listHeading.textContent = 'Your shortcuts';
+  main.append(listHeading);
+  const aliasList = document.createElement('div');
+  aliasList.className = 'card alias-list';
+  main.append(aliasList);
+
+  let savingAliases = false;
+  const saveAliases = async (aliases) => {
+    if (savingAliases) return;
+    savingAliases = true;
+    status.textContent = 'Saving…';
+    saveButton.disabled = true;
+    aliasList.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    try {
+      const saved = await window.api.saveCommandAliases(aliases);
+      state.prefs.commandAliases = saved;
+      renderAliases();
+      status.textContent = 'Saved';
+    } catch (error) {
+      console.error('Custom command aliases could not be saved:', error);
+      status.textContent = 'Could not save. Check the phrase and try again.';
+    } finally {
+      savingAliases = false;
+      saveButton.disabled = false;
+      aliasList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+    }
+  };
+  const renderAliases = () => {
+    aliasList.replaceChildren();
+    const aliases = state.prefs.commandAliases || [];
+    if (!aliases.length) {
+      const empty = document.createElement('p');
+      empty.className = 'alias-empty';
+      empty.textContent = 'No custom shortcuts yet.';
+      aliasList.append(empty);
+      return;
+    }
+    aliases.forEach((alias) => {
+      const item = document.createElement('div');
+      item.className = 'alias-item';
+      const text = document.createElement('div');
+      const label = document.createElement('b');
+      label.textContent = alias.label;
+      const desc = document.createElement('small');
+      desc.textContent = `Search “${alias.trigger}” · ${commandActions.find(([id]) => id === alias.command)?.[1] || alias.command}`;
+      text.append(label, desc);
+      const remove = document.createElement('button');
+      remove.className = 'btn';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove ${alias.label} shortcut`);
+      remove.onclick = () => void saveAliases(aliases.filter((entry) => entry.id !== alias.id));
+      item.append(text, remove);
+      aliasList.append(item);
+    });
+  };
+  saveButton.onclick = () => {
+    const phrase = trigger.value.trim();
+    const label = title.value.trim();
+    const aliases = state.prefs.commandAliases || [];
+    if (phrase.length < 2 || !label) {
+      status.textContent = 'Enter a search phrase and a result title.';
+      (phrase.length < 2 ? trigger : title).focus();
+      return;
+    }
+    if (aliases.length >= 20) {
+      status.textContent = 'You can save up to 20 shortcuts.';
+      return;
+    }
+    const id = `alias-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    void saveAliases([...aliases, { id, label, trigger: phrase, command: action.value }]);
+  };
+  renderAliases();
+}
+
 function logsPage() {
   const h1 = document.createElement('h1');
   h1.textContent = 'Logs';
@@ -637,6 +907,7 @@ function showPage() {
   if (page === 'widgets') widgetPage();
   else if (page === 'updates') updatesPage();
   else if (page === 'logs') logsPage();
+  else if (page === 'actions') actionPage();
   else {
     const h1 = document.createElement('h1');
     h1.textContent = PAGES[page].title;
@@ -661,7 +932,17 @@ function init(s) {
     state = s;
     stateReady = true;
     if (first) {
-      const all = { ...PAGES, widgets: { title: 'Widgets', icon: 'widgets' }, updates: { title: 'Updates', icon: 'updates' }, logs: { title: 'Logs', icon: 'logs' } };
+      const all = {
+        general: PAGES.general,
+        search: PAGES.search,
+        appearance: PAGES.appearance,
+        widgets: { title: 'Widgets', icon: 'widgets' },
+        hotkeys: PAGES.hotkeys,
+        privacy: PAGES.privacy,
+        actions: PAGES.actions,
+        updates: { title: 'Updates', icon: 'updates' },
+        logs: { title: 'Logs', icon: 'logs' },
+      };
       const want = new URLSearchParams(location.search).get('page');
       if (want && all[want]) page = want;
       Object.entries(all).forEach(([id, p]) => {

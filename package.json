@@ -1,6 +1,6 @@
 {
   "name": "spotlight-win",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Spotlight-style launcher and floating desktop widgets for Windows 11",
   "main": "main.new.js",
   "author": "DevDad-Main",
@@ -51,6 +51,7 @@
     "files": [
       "main.new.js",
       "main.js",
+      "command-aliases.js",
       "dashboard-data.js",
       "dashboard-layout.js",
       "grid.js",

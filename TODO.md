@@ -56,6 +56,9 @@ SalsaSpotlight should feel like a premium macOS-inspired command surface on Wind
 - ✅ Dashboard options and reminders persist through validated main-process settings IPC
 - ✅ Photos use a user-selected local folder; music controls use the active Windows media session
 - ✅ Weather, clock, calendar and system monitor options are configurable; fabricated calendar events were removed
+- ✅ Spotlight details show file metadata and folder contents, with clipboard previews masking likely secrets
+- ✅ Settings has focused navigation, a live Spotlight preview, appearance presets and validated built-in command aliases
+- ✅ Privacy settings explain local storage and provider-backed weather, web-search and update traffic
 - ✅ Dashboard assets and entry point included in the Electron package configuration
 - ✅ `npm test`, TypeScript checks, syntax checks, renderer build and Windows installer packaging pass
 - ✅ Runtime dependency audit is clean; remaining findings are moderate advisories in the build toolchain
@@ -148,34 +151,36 @@ These features are essential to the SalsaSpotlight identity and must remain imme
 - [x] Keep `clip` and `clip <text>` clipboard search
 - [x] Keep `settings`, `taskmgr`, `lock`, update and reset-layout commands
 - [x] Keep quick chips for apps, folders, files and calculator
+- [x] Add user-editable command aliases restricted to supported built-in actions
 - [ ] Add a configurable action panel to the details card
-- [ ] Add user-editable command aliases
 - [ ] Add optional custom search engines
 - [ ] Add launch-with-command support for scripts or tools
 
 ### 7. Refine details and preview behavior
 
 - [ ] Add a premium, compact preview card beside selected results
-- [ ] Preview file type, size, modified date and location
+- [x] Preview file type, size, modified date and location
 - [ ] Preview application publisher/version when available
-- [ ] Preview folder contents or a small file summary
-- [ ] Add contextual actions to the card
-- [ ] Add clipboard value preview with privacy-safe masking for secrets
+- [x] Preview folder contents or a small file summary
+- [x] Add contextual actions to the details card
+- [x] Add clipboard value preview with privacy-safe masking for secrets
 - [ ] Prevent details panel from shifting the search surface unexpectedly
 - [ ] Add smooth enter/exit and result-change transitions
 - [ ] Add keyboard shortcuts for each preview action
 
 ### 8. Improve settings UX
 
-- [ ] Restructure settings into focused macOS-style sidebar sections
-- [ ] Add Search, Appearance, Widgets, Hotkeys, Updates and Privacy sections
-- [ ] Replace dense platform-like controls with polished cards and groups
-- [ ] Add live Spotlight preview
+- [x] Restructure settings into focused macOS-style sidebar sections
+- [x] Add Search, Appearance, Widgets, Hotkeys, Updates and Privacy sections
+- [x] Replace dense platform-like controls with polished cards and groups
+- [x] Add live Spotlight preview
 - [ ] Add live widget preview
-- [ ] Add theme presets: System, Light, Dark, Sequoia, Tahoe-inspired and Golden-Gate-inspired
-- [ ] Add accent-color swatches plus custom accent
-- [ ] Add glass style, opacity and blur previews
-- [ ] Add per-setting reset and restore defaults
+- [x] Add appearance presets for System, Sequoia, Tahoe-inspired and Golden-Gate-inspired styles; retain Light/Dark theme choices
+- [x] Add accent-color swatches
+- [ ] Add a custom accent color picker
+- [x] Add glass style, opacity and blur controls with a live preview
+- [x] Add appearance reset to defaults
+- [ ] Add per-setting reset controls
 - [ ] Improve validation and disable unsupported combinations clearly
 - [ ] Add search for settings
 - [ ] Improve plugin-free settings data validation
